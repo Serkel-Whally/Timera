@@ -14,7 +14,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 type Tab = "Today" | "Planner" | "Tasks" | "Alarms" | "Focus";
 type Task = { id: string; title: string; done: boolean; time?: string };
-type Alarm = { id: string; label: string; time: string; days: string; enabled: boolean; notificationId?: string };
+type Alarm = { id: string; label: string; time: string; days: string; enabled: boolean; notificationId?: string; notificationIds?: string[] };
+const WEEKDAYS = [{ label: "S", name: "Sun", value: 0 }, { label: "M", name: "Mon", value: 1 }, { label: "T", name: "Tue", value: 2 }, { label: "W", name: "Wed", value: 3 }, { label: "T", name: "Thu", value: 4 }, { label: "F", name: "Fri", value: 5 }, { label: "S", name: "Sat", value: 6 }];
 
 const C = {
   bg: "#F6F7F4", surface: "#FFFFFF", ink: "#17211D", muted: "#7C8780",
@@ -55,6 +56,7 @@ export default function HomeScreen() {
   const [taskTitle, setTaskTitle] = useState("");
   const [alarmLabel, setAlarmLabel] = useState("");
   const [alarmTime, setAlarmTime] = useState("07:00");
+  const [selectedDays, setSelectedDays] = useState<number[]>([]);
   const [focusMinutes, setFocusMinutes] = useState(25);
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [focusRunning, setFocusRunning] = useState(false);
@@ -112,43 +114,67 @@ export default function HomeScreen() {
     setTaskTitle(""); setTaskModal(false);
   };
 
-  const addAlarm = async () => {
-    const match = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(alarmTime);
-    if (!match) { Alert.alert("Check the time", "Enter a time in 24-hour format, like 06:30."); return; }
-    const [hours, minutes] = alarmTime.split(":").map(Number);
-    const fireAt = new Date(); fireAt.setHours(hours, minutes, 0, 0);
+  const scheduleAlarm = async (label: string, time: string, dayValues: number[]) => {
+    const [hour, minute] = time.split(":").map(Number);
+    const content = { title: label, body: "It's time for what you planned.", sound: "default" as const, data: { type: "alarm" } };
+    if (dayValues.length) {
+      return Promise.all(dayValues.map((day) => Notifications.scheduleNotificationAsync({
+        content,
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: day + 1, hour, minute, channelId: "timera-alarms" },
+      })));
+    }
+    const fireAt = new Date();
+    fireAt.setHours(hour, minute, 0, 0);
     if (fireAt <= new Date()) fireAt.setDate(fireAt.getDate() + 1);
+    const id = await Notifications.scheduleNotificationAsync({
+      content,
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireAt, channelId: "timera-alarms" },
+    });
+    return [id];
+  };
+
+  const addAlarm = async () => {
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(alarmTime)) {
+      Alert.alert("Check the time", "Enter a time in 24-hour format, like 06:30.");
+      return;
+    }
     try {
       const permission = await Notifications.requestPermissionsAsync();
       if (!permission.granted) {
         Alert.alert("Notifications are off", "Allow notifications in Android settings so Timera can alert you.");
         return;
       }
-      const notificationId = await Notifications.scheduleNotificationAsync({
-        content: { title: alarmLabel.trim() || "Timera alarm", body: "It's time for what you planned.", sound: "default", data: { type: "alarm" } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireAt, channelId: "timera-alarms" },
-      });
-      setAlarms((old) => [...old, { id: Date.now().toString(), label: alarmLabel.trim() || "My alarm", time: alarmTime, days: "Once", enabled: true, notificationId }].sort((a,b) => a.time.localeCompare(b.time)));
-      setAlarmLabel(""); setAlarmModal(false);
-      Alert.alert("Alarm scheduled", `Timera will notify you at ${alarmTime}.`);
+      const label = alarmLabel.trim() || "My alarm";
+      const notificationIds = await scheduleAlarm(label, alarmTime, selectedDays);
+      const dayNames = WEEKDAYS.filter((d) => selectedDays.includes(d.value)).map((d) => d.name);
+      const days = dayNames.length ? dayNames.join(", ") : "Once";
+      setAlarms((old) => [...old, { id: Date.now().toString(), label, time: alarmTime, days, enabled: true, notificationIds }].sort((a,b) => a.time.localeCompare(b.time)));
+      setAlarmLabel(""); setSelectedDays([]); setAlarmModal(false);
+      Alert.alert("Alarm scheduled", dayNames.length ? `Repeats every ${days} at ${alarmTime}.` : `Timera will notify you at ${alarmTime}.`);
     } catch {
       Alert.alert("Couldn't schedule alarm", "Please check notification permissions and try again.");
     }
   };
 
   const toggleAlarm = async (alarm: Alarm) => {
-    if (alarm.enabled && alarm.notificationId) await Notifications.cancelScheduledNotificationAsync(alarm.notificationId).catch(() => undefined);
-    if (!alarm.enabled) {
-      const [h,m] = alarm.time.split(":").map(Number);
-      const at = new Date(); at.setHours(h,m,0,0); if (at <= new Date()) at.setDate(at.getDate()+1);
+    const ids = alarm.notificationIds || (alarm.notificationId ? [alarm.notificationId] : []);
+    try {
+      if (alarm.enabled) {
+        await Promise.all(ids.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined)));
+        setAlarms((old) => old.map((a) => a.id === alarm.id ? { ...a, enabled: false, notificationIds: undefined, notificationId: undefined } : a));
+        return;
+      }
       const permission = await Notifications.requestPermissionsAsync();
-      if (!permission.granted) { Alert.alert("Notifications are off", "Enable notifications to turn alarms on."); return; }
-      const notificationId = await Notifications.scheduleNotificationAsync({
-        content: { title: alarm.label, body: "It's time.", sound: "default", data: { type: "alarm" } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: "timera-alarms" },
-      });
-      setAlarms((old) => old.map((a) => a.id === alarm.id ? { ...a, enabled: true, notificationId } : a));
-    } else setAlarms((old) => old.map((a) => a.id === alarm.id ? { ...a, enabled: false, notificationId: undefined } : a));
+      if (!permission.granted) {
+        Alert.alert("Notifications are off", "Enable notifications to turn alarms on.");
+        return;
+      }
+      const days = alarm.days === "Once" ? [] : WEEKDAYS.filter((d) => alarm.days.split(", ").includes(d.name)).map((d) => d.value);
+      const notificationIds = await scheduleAlarm(alarm.label, alarm.time, days);
+      setAlarms((old) => old.map((a) => a.id === alarm.id ? { ...a, enabled: true, notificationIds, notificationId: undefined } : a));
+    } catch {
+      Alert.alert("Couldn't update alarm", "Please check notification permissions and try again.");
+    }
   };
 
   const toggleTask = (id: string) => setTasks((old) => old.map((t) => t.id === id ? { ...t, done: !t.done } : t));
@@ -276,7 +302,7 @@ export default function HomeScreen() {
         <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.modalBackdrop}><View style={styles.modalSheet}><View style={styles.modalHandle}/><View style={styles.modalHeading}><Text style={styles.modalTitle}>New task</Text><Pressable onPress={()=>setTaskModal(false)}><X size={21} color={C.muted}/></Pressable></View><Text style={styles.inputLabel}>WHAT NEEDS TO GET DONE?</Text><TextInput value={taskTitle} onChangeText={setTaskTitle} placeholder="e.g. Prepare for tomorrow" placeholderTextColor="#A3ADA5" style={styles.textInput} autoFocus/><Pressable style={styles.modalPrimary} onPress={addTask}><Text style={styles.modalPrimaryText}>Add task</Text></Pressable></View></KeyboardAvoidingView>
       </Modal>
       <Modal visible={alarmModal} transparent animationType="slide" onRequestClose={()=>setAlarmModal(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.modalBackdrop}><View style={styles.modalSheet}><View style={styles.modalHandle}/><View style={styles.modalHeading}><Text style={styles.modalTitle}>Create an alarm</Text><Pressable onPress={()=>setAlarmModal(false)}><X size={21} color={C.muted}/></Pressable></View><Text style={styles.inputLabel}>ALARM NAME</Text><TextInput value={alarmLabel} onChangeText={setAlarmLabel} placeholder="e.g. Wake up" placeholderTextColor="#A3ADA5" style={styles.textInput}/><Text style={[styles.inputLabel,{marginTop:18}]}>TIME · 24-HOUR FORMAT</Text><TextInput value={alarmTime} onChangeText={setAlarmTime} placeholder="07:00" keyboardType="numbers-and-punctuation" maxLength={5} placeholderTextColor="#A3ADA5" style={[styles.textInput,styles.timeInput]}/><Text style={styles.helperText}>This first version schedules a one-time Android notification for the next occurrence.</Text><Pressable style={styles.modalPrimary} onPress={addAlarm}><Text style={styles.modalPrimaryText}>Save alarm</Text></Pressable></View></KeyboardAvoidingView>
+        <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.modalBackdrop}><View style={styles.modalSheet}><View style={styles.modalHandle}/><View style={styles.modalHeading}><Text style={styles.modalTitle}>Create an alarm</Text><Pressable onPress={()=>setAlarmModal(false)}><X size={21} color={C.muted}/></Pressable></View><Text style={styles.inputLabel}>ALARM NAME</Text><TextInput value={alarmLabel} onChangeText={setAlarmLabel} placeholder="e.g. Wake up" placeholderTextColor="#A3ADA5" style={styles.textInput}/><Text style={[styles.inputLabel,{marginTop:18}]}>TIME · 24-HOUR FORMAT</Text><TextInput value={alarmTime} onChangeText={setAlarmTime} placeholder="07:00" keyboardType="numbers-and-punctuation" maxLength={5} placeholderTextColor="#A3ADA5" style={[styles.textInput,styles.timeInput]}/><Text style={[styles.inputLabel,{marginTop:18}]}>REPEAT</Text><View style={styles.daysRow}>{WEEKDAYS.map((day)=><Pressable key={day.value} onPress={()=>setSelectedDays((old)=>old.includes(day.value)?old.filter((v)=>v!==day.value):[...old,day.value].sort())} style={[styles.dayChip,selectedDays.includes(day.value)&&styles.dayChipActive]}><Text style={[styles.dayChipText,selectedDays.includes(day.value)&&styles.dayChipTextActive]}>{day.label}</Text></Pressable>)}</View><Text style={styles.helperText}>{selectedDays.length ? "This alarm repeats on the selected days each week." : "No days selected: this alarm rings once at the next occurrence."}</Text><Pressable style={styles.modalPrimary} onPress={addAlarm}><Text style={styles.modalPrimaryText}>Save alarm</Text></Pressable></View></KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );
