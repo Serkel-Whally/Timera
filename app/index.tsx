@@ -17,7 +17,8 @@ type Task = { id: string; title: string; done: boolean; time?: string };
 type Alarm = { id: string; label: string; time: string; days: string; enabled: boolean; notificationId?: string; notificationIds?: string[] };
 type PlannerEvent = { id: string; title: string; date: string; start: string; end: string; category: string; reminderMinutes?: number; notificationId?: string };
 type Habit = { id: string; name: string; completedDates: string[] };
-type Routine = { id: string; title: string; time: string; days: number[]; enabled: boolean };
+type Routine = { id: string; title: string; time: string; days: number[]; enabled: boolean; notificationIds?: string[] };
+type FocusSession = { id: string; date: string; minutes: number; completedAt: string };
 const EVENT_CATEGORIES = ["Personal", "Work", "Focus", "Health", "Break"];
 const WEEKDAYS = [{ label: "S", name: "Sun", value: 0 }, { label: "M", name: "Mon", value: 1 }, { label: "T", name: "Tue", value: 2 }, { label: "W", name: "Wed", value: 3 }, { label: "T", name: "Thu", value: 4 }, { label: "F", name: "Fri", value: 5 }, { label: "S", name: "Sat", value: 6 }];
 
@@ -59,6 +60,7 @@ export default function HomeScreen() {
   const [events, setEvents] = useState<PlannerEvent[]>([]);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [routines, setRoutines] = useState<Routine[]>([]);
+  const [focusSessions, setFocusSessions] = useState<FocusSession[]>([]);
   const [habitModal, setHabitModal] = useState(false);
   const [routineModal, setRoutineModal] = useState(false);
   const [habitName, setHabitName] = useState("");
@@ -90,13 +92,14 @@ export default function HomeScreen() {
     let mounted = true;
     const hydrate = async () => {
       try {
-        const values = await AsyncStorage.multiGet(["@timera/tasks", "@timera/alarms", "@timera/events", "@timera/habits", "@timera/routines"]);
+        const values = await AsyncStorage.multiGet(["@timera/tasks", "@timera/alarms", "@timera/events", "@timera/habits", "@timera/routines", "@timera/focusSessions"]);
         if (!mounted) return;
         const savedTasks = values[0][1];
         const savedAlarms = values[1][1];
         const savedEvents = values[2][1];
         const savedHabits = values[3][1];
         const savedRoutines = values[4][1];
+        const savedFocusSessions = values[5][1];
         if (savedTasks) {
           try { setTasks(JSON.parse(savedTasks)); } catch { /* Keep safe defaults if stored data is invalid. */ }
         }
@@ -142,11 +145,11 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!focusRunning) return;
     const timer = setInterval(() => setSecondsLeft((s) => {
-      if (s <= 1) { clearInterval(timer); setFocusRunning(false); Alert.alert("Focus session complete", "Nice work. Take a short break."); return 0; }
+      if (s <= 1) { clearInterval(timer); setFocusRunning(false); setFocusSessions((old) => [...old, { id: Date.now().toString(), date: localDateISO(), minutes: focusMinutes, completedAt: new Date().toISOString() }]); Alert.alert("Focus session complete", "Nice work. Your session has been added to your focus history."); return 0; }
       return s - 1;
     }), 1000);
     return () => clearInterval(timer);
-  }, [focusRunning]);
+  }, [focusRunning, focusMinutes]);
 
   const completed = tasks.filter((t) => t.done).length;
   const progress = tasks.length ? completed / tasks.length : 0;
@@ -161,6 +164,9 @@ export default function HomeScreen() {
   });
   const weeklyHabitCounts = insightDays.map((date) => habits.filter((habit) => habit.completedDates.includes(date)).length);
   const weeklyHabitTotal = weeklyHabitCounts.reduce((sum, count) => sum + count, 0);
+  const todayFocusMinutes = focusSessions.filter((session) => session.date === todayISO).reduce((sum, session) => sum + session.minutes, 0);
+  const weeklyFocusMinutes = insightDays.reduce((sum, date) => sum + focusSessions.filter((session) => session.date === date).reduce((minutes, session) => minutes + session.minutes, 0), 0);
+  const weeklyFocusCounts = insightDays.map((date) => focusSessions.filter((session) => session.date === date).reduce((minutes, session) => minutes + session.minutes, 0));
   const habitStreak = (habit: Habit) => {
     const completed = new Set(habit.completedDates);
     const cursor = new Date();
@@ -347,17 +353,43 @@ export default function HomeScreen() {
     setHabitName(""); setHabitModal(false);
   };
   const toggleHabit = (habit: Habit) => setHabits((old) => old.map((item) => item.id === habit.id ? { ...item, completedDates: item.completedDates.includes(todayISO) ? item.completedDates.filter((date) => date !== todayISO) : [...item.completedDates, todayISO] } : item));
-  const addRoutine = () => {
+  const scheduleRoutine = async (routine: Pick<Routine, "title" | "time" | "days">) => {
+    const [hour, minute] = routine.time.split(":").map(Number);
+    return Promise.all(routine.days.map((day) => Notifications.scheduleNotificationAsync({
+      content: { title: routine.title, body: "Your scheduled routine is ready.", sound: "default", data: { type: "routine" } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: day + 1, hour, minute, channelId: "timera-alarms" },
+    })));
+  };
+
+  const addRoutine = async () => {
     const title = routineTitle.trim();
     if (!title) { Alert.alert("Name your routine", "Add a clear name for this routine."); return; }
     if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(routineTime)) { Alert.alert("Check the time", "Use 24-hour time, such as 08:00."); return; }
     if (!routineDays.length) { Alert.alert("Choose repeat days", "Select at least one day for this routine."); return; }
-    setRoutines((old) => [...old, { id: Date.now().toString(), title, time: routineTime, days: routineDays, enabled: true }].sort((a,b) => a.time.localeCompare(b.time)));
+    try {
+      const permission = await Notifications.requestPermissionsAsync();
+      if (!permission.granted) { Alert.alert("Notifications are off", "Allow notifications to enable routine reminders. Your routine has not been saved."); return; }
+      const routine = { id: Date.now().toString(), title, time: routineTime, days: routineDays, enabled: true };
+      const notificationIds = await scheduleRoutine(routine);
+      setRoutines((old) => [...old, { ...routine, notificationIds }].sort((a,b) => a.time.localeCompare(b.time)));
     setRoutineTitle(""); setRoutineTime("08:00"); setRoutineDays([1,2,3,4,5]); setRoutineModal(false);
+    } catch { Alert.alert("Could not schedule routine", "Check notification permissions and try again."); }
   };
-  const toggleRoutine = (id: string) => setRoutines((old) => old.map((routine) => routine.id === id ? { ...routine, enabled: !routine.enabled } : routine));
+  const toggleRoutine = async (routine: Routine) => {
+    try {
+      if (routine.enabled) {
+        await Promise.all((routine.notificationIds || []).map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined)));
+        setRoutines((old) => old.map((item) => item.id === routine.id ? { ...item, enabled: false, notificationIds: [] } : item));
+      } else {
+        const permission = await Notifications.requestPermissionsAsync();
+        if (!permission.granted) { Alert.alert("Notifications are off", "Enable notifications to turn this routine on."); return; }
+        const notificationIds = await scheduleRoutine(routine);
+        setRoutines((old) => old.map((item) => item.id === routine.id ? { ...item, enabled: true, notificationIds } : item));
+      }
+    } catch { Alert.alert("Could not update routine", "Please check notification permissions and try again."); }
+  };
   const deleteHabit = (id: string) => Alert.alert("Remove this habit?", "Its completion history will also be removed.", [{ text: "Keep", style: "cancel" }, { text: "Remove", style: "destructive", onPress: () => setHabits((old) => old.filter((habit) => habit.id !== id)) }]);
-  const deleteRoutine = (id: string) => Alert.alert("Remove this routine?", "This routine will be deleted from your list.", [{ text: "Keep", style: "cancel" }, { text: "Remove", style: "destructive", onPress: () => setRoutines((old) => old.filter((routine) => routine.id !== id)) }]);
+  const deleteRoutine = (routine: Routine) => Alert.alert("Remove this routine?", "This routine and its scheduled reminders will be deleted.", [{ text: "Keep", style: "cancel" }, { text: "Remove", style: "destructive", onPress: () => { Promise.all((routine.notificationIds || []).map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined))); setRoutines((old) => old.filter((item) => item.id !== routine.id)); } }]);
   const selectTab = (next: Tab) => { setTab(next); setFocusRunning(false); };
 
   const header = (eyebrow: string, title: string, subtitle?: string) => (
@@ -405,7 +437,7 @@ export default function HomeScreen() {
       <View style={styles.habitSummary}><View style={{flex:1}}><Text style={styles.habitSummaryTitle}>Your consistency</Text><Text style={styles.habitSummaryMeta}>{completedHabits} of {habits.length} completed today</Text></View><Text style={styles.habitSummaryPercent}>{Math.round(habitProgress*100)}%</Text></View>
       <View style={styles.card}>{habits.length ? habits.map((habit) => { const done = habit.completedDates.includes(todayISO); return <View key={habit.id} style={styles.habitRow}><Pressable onPress={() => toggleHabit(habit)} style={styles.habitCheck}>{done ? <CheckCircle2 size={21} color="#719C54"/> : <Circle size={21} color="#B9C2BA"/>}</Pressable><Pressable style={{flex:1}} onPress={() => toggleHabit(habit)}><Text style={[styles.taskText,done&&styles.taskDone]}>{habit.name}</Text><Text style={styles.taskTime}>{done ? "Completed today" : "Tap to mark complete"}</Text></Pressable><Pressable onPress={() => deleteHabit(habit.id)}><X size={16} color="#B7C0B8"/></Pressable></View>; }) : <Text style={styles.emptyText}>Start with one small habit you want to build.</Text>}</View>
       <SectionTitle title="Routines" action="Create routine" onPress={() => setRoutineModal(true)} />
-      <View style={styles.card}>{todaysRoutines.length ? todaysRoutines.map((routine) => <View key={routine.id} style={styles.routineRow}><View style={styles.routineTime}><Text style={styles.routineTimeText}>{routine.time}</Text></View><View style={{flex:1}}><Text style={[styles.taskText,!routine.enabled&&styles.taskDone]}>{routine.title}</Text><Text style={styles.taskTime}>Repeats {routine.days.length===7?"every day":routine.days.map((day)=>WEEKDAYS[day].name).join(", ")}</Text></View><Pressable onPress={() => toggleRoutine(routine.id)} style={[styles.switch,routine.enabled&&styles.switchOn]}><View style={[styles.switchKnob,routine.enabled&&styles.switchKnobOn]}/></Pressable><Pressable onPress={() => deleteRoutine(routine.id)} style={{paddingLeft:8}}><X size={15} color="#B7C0B8"/></Pressable></View>) : <Text style={styles.emptyText}>No routines scheduled for today. Create a morning or evening rhythm.</Text>}</View>
+      <View style={styles.card}>{todaysRoutines.length ? todaysRoutines.map((routine) => <View key={routine.id} style={styles.routineRow}><View style={styles.routineTime}><Text style={styles.routineTimeText}>{routine.time}</Text></View><View style={{flex:1}}><Text style={[styles.taskText,!routine.enabled&&styles.taskDone]}>{routine.title}</Text><Text style={styles.taskTime}>Repeats {routine.days.length===7?"every day":routine.days.map((day)=>WEEKDAYS[day].name).join(", ")}</Text></View><Pressable onPress={() => toggleRoutine(routine)} style={[styles.switch,routine.enabled&&styles.switchOn]}><View style={[styles.switchKnob,routine.enabled&&styles.switchKnobOn]}/></Pressable><Pressable onPress={() => deleteRoutine(routine)} style={{paddingLeft:8}}><X size={15} color="#B7C0B8"/></Pressable></View>) : <Text style={styles.emptyText}>No routines scheduled for today. Create a morning or evening rhythm.</Text>}</View>
       <SectionTitle title="Your weekly rhythm" action="7-day view" />
       <View style={styles.insightCard}>
         <View style={styles.insightTop}>
@@ -468,6 +500,8 @@ export default function HomeScreen() {
         <Pressable style={styles.focusStart} onPress={()=>{if(secondsLeft===0)setSecondsLeft(focusMinutes*60);setFocusRunning(!focusRunning);}}><Text style={styles.focusStartText}>{focusRunning ? "Pause session" : secondsLeft < focusMinutes*60 ? "Resume focus" : "Start focusing"}</Text></Pressable>
         <Pressable onPress={()=>{setFocusRunning(false);setSecondsLeft(focusMinutes*60);}} style={styles.resetButton}><TimerReset size={15} color="#AAB6AE"/><Text style={styles.resetText}>Reset timer</Text></Pressable>
       </View>
+      <SectionTitle title="Focus history" action={`${focusSessions.length} sessions`} />
+      <View style={styles.insightCard}><View style={styles.focusStatsRow}><View style={{flex:1}}><Text style={styles.insightKicker}>TODAY</Text><Text style={styles.insightValue}>{todayFocusMinutes}<Text style={styles.insightUnit}> min</Text></Text></View><View style={{flex:1}}><Text style={styles.insightKicker}>LAST 7 DAYS</Text><Text style={styles.insightValue}>{weeklyFocusMinutes}<Text style={styles.insightUnit}> min</Text></Text></View></View><View style={styles.insightChart}>{weeklyFocusCounts.map((minutes,index)=><View key={insightDays[index]} style={styles.insightBarColumn}><View style={styles.insightBarTrack}><View style={[styles.focusInsightBar,{height:Math.max(minutes?8:3,Math.min(64,(minutes/120)*64))}]}/></View><Text style={styles.insightDay}>{new Date(insightDays[index]+"T12:00:00").toLocaleDateString("en",{weekday:"short"}).slice(0,1)}</Text></View>)}</View><Text style={styles.insightFoot}>Only completed focus sessions are counted. Finish a session to build your history.</Text></View>
       <View style={styles.tipCard}><Zap size={19} color="#C18B45"/><View style={{flex:1}}><Text style={styles.tipTitle}>A simple focus ritual</Text><Text style={styles.tipText}>Choose one task, silence distractions, and take a short break when your session ends.</Text></View></View>
     </>
   );
@@ -513,7 +547,7 @@ export default function HomeScreen() {
 }
 
 const styles=StyleSheet.create({
-safe:{flex:1,backgroundColor:C.bg},habitSummary:{backgroundColor:C.softGreen,borderRadius:16,padding:14,flexDirection:"row",alignItems:"center",marginBottom:10},habitSummaryTitle:{fontSize:12,fontWeight:"800",color:C.ink},habitSummaryMeta:{fontSize:9,color:C.muted,marginTop:4},habitSummaryPercent:{fontSize:21,fontWeight:"800",color:"#5E8748"},habitRow:{minHeight:58,flexDirection:"row",alignItems:"center",gap:10,borderBottomWidth:1,borderBottomColor:"#F0F2EF"},habitCheck:{width:28,alignItems:"center"},routineRow:{minHeight:65,flexDirection:"row",alignItems:"center",gap:10,borderBottomWidth:1,borderBottomColor:"#F0F2EF"},routineTime:{width:48,backgroundColor:C.lavender,borderRadius:9,paddingVertical:8,alignItems:"center"},routineTimeText:{fontSize:10,fontWeight:"800",color:C.purple},daysRow:{flexDirection:"row",justifyContent:"space-between",gap:7,marginTop:5},dayChip:{width:34,height:36,borderRadius:12,backgroundColor:"#F0F2EF",alignItems:"center",justifyContent:"center"},dayChipActive:{backgroundColor:C.dark},dayChipText:{fontSize:11,fontWeight:"800",color:C.muted},dayChipTextActive:{color:C.green},insightCard:{backgroundColor:C.surface,borderRadius:19,borderWidth:1,borderColor:C.line,padding:16,marginBottom:21},insightTop:{flexDirection:"row",alignItems:"center",justifyContent:"space-between"},insightKicker:{fontSize:8,fontWeight:"800",letterSpacing:1.2,color:C.muted},insightValue:{fontSize:24,fontWeight:"800",color:C.ink,marginTop:5},insightUnit:{fontSize:10,fontWeight:"600",color:C.muted},streakBadge:{flexDirection:"row",alignItems:"center",gap:5,backgroundColor:C.peach,borderRadius:18,paddingHorizontal:9,paddingVertical:7},streakText:{fontSize:9,fontWeight:"800",color:"#9A6844"},insightChart:{height:90,flexDirection:"row",alignItems:"flex-end",justifyContent:"space-around",marginTop:15},insightBarColumn:{flex:1,alignItems:"center",gap:7},insightBarTrack:{height:64,width:13,borderRadius:8,backgroundColor:"#F0F2EF",justifyContent:"flex-end",overflow:"hidden"},insightBar:{width:13,borderRadius:8,backgroundColor:"#9CCB70"},insightDay:{fontSize:9,fontWeight:"700",color:C.muted},insightFoot:{fontSize:9,color:C.muted,marginTop:9,lineHeight:14},topBar:{height:54,flexDirection:"row",alignItems:"center",paddingHorizontal:22,gap:9},brandMark:{width:30,height:30,borderRadius:10,backgroundColor:C.green,alignItems:"center",justifyContent:"center"},brand:{fontSize:21,fontWeight:"800",letterSpacing:-1.1,color:C.ink},topAction:{width:36,height:36,borderRadius:12,backgroundColor:"#ECEFEA",alignItems:"center",justifyContent:"center"},
+safe:{flex:1,backgroundColor:C.bg},habitSummary:{backgroundColor:C.softGreen,borderRadius:16,padding:14,flexDirection:"row",alignItems:"center",marginBottom:10},habitSummaryTitle:{fontSize:12,fontWeight:"800",color:C.ink},habitSummaryMeta:{fontSize:9,color:C.muted,marginTop:4},habitSummaryPercent:{fontSize:21,fontWeight:"800",color:"#5E8748"},habitRow:{minHeight:58,flexDirection:"row",alignItems:"center",gap:10,borderBottomWidth:1,borderBottomColor:"#F0F2EF"},habitCheck:{width:28,alignItems:"center"},routineRow:{minHeight:65,flexDirection:"row",alignItems:"center",gap:10,borderBottomWidth:1,borderBottomColor:"#F0F2EF"},routineTime:{width:48,backgroundColor:C.lavender,borderRadius:9,paddingVertical:8,alignItems:"center"},routineTimeText:{fontSize:10,fontWeight:"800",color:C.purple},focusStatsRow:{flexDirection:"row",gap:14},focusInsightBar:{width:13,borderRadius:8,backgroundColor:C.purple},daysRow:{flexDirection:"row",justifyContent:"space-between",gap:7,marginTop:5},dayChip:{width:34,height:36,borderRadius:12,backgroundColor:"#F0F2EF",alignItems:"center",justifyContent:"center"},dayChipActive:{backgroundColor:C.dark},dayChipText:{fontSize:11,fontWeight:"800",color:C.muted},dayChipTextActive:{color:C.green},insightCard:{backgroundColor:C.surface,borderRadius:19,borderWidth:1,borderColor:C.line,padding:16,marginBottom:21},insightTop:{flexDirection:"row",alignItems:"center",justifyContent:"space-between"},insightKicker:{fontSize:8,fontWeight:"800",letterSpacing:1.2,color:C.muted},insightValue:{fontSize:24,fontWeight:"800",color:C.ink,marginTop:5},insightUnit:{fontSize:10,fontWeight:"600",color:C.muted},streakBadge:{flexDirection:"row",alignItems:"center",gap:5,backgroundColor:C.peach,borderRadius:18,paddingHorizontal:9,paddingVertical:7},streakText:{fontSize:9,fontWeight:"800",color:"#9A6844"},insightChart:{height:90,flexDirection:"row",alignItems:"flex-end",justifyContent:"space-around",marginTop:15},insightBarColumn:{flex:1,alignItems:"center",gap:7},insightBarTrack:{height:64,width:13,borderRadius:8,backgroundColor:"#F0F2EF",justifyContent:"flex-end",overflow:"hidden"},insightBar:{width:13,borderRadius:8,backgroundColor:"#9CCB70"},insightDay:{fontSize:9,fontWeight:"700",color:C.muted},insightFoot:{fontSize:9,color:C.muted,marginTop:9,lineHeight:14},topBar:{height:54,flexDirection:"row",alignItems:"center",paddingHorizontal:22,gap:9},brandMark:{width:30,height:30,borderRadius:10,backgroundColor:C.green,alignItems:"center",justifyContent:"center"},brand:{fontSize:21,fontWeight:"800",letterSpacing:-1.1,color:C.ink},topAction:{width:36,height:36,borderRadius:12,backgroundColor:"#ECEFEA",alignItems:"center",justifyContent:"center"},
 scrollContent:{paddingHorizontal:22,paddingTop:15,paddingBottom:28},pageHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:21},eyebrow:{fontSize:9,fontWeight:"800",letterSpacing:1.55,color:C.muted,marginBottom:7},pageTitle:{fontSize:29,fontWeight:"800",letterSpacing:-1.2,color:C.ink},subTitle:{fontSize:12,color:C.muted,marginTop:5},avatar:{width:40,height:40,borderRadius:15,backgroundColor:C.dark,alignItems:"center",justifyContent:"center"},avatarText:{color:C.green,fontWeight:"800",fontSize:16},
 heroCard:{backgroundColor:C.dark,borderRadius:24,padding:21,marginBottom:14},heroTop:{flexDirection:"row",alignItems:"center",gap:8},liveDot:{width:7,height:7,borderRadius:4,backgroundColor:C.green},heroKicker:{fontSize:9,fontWeight:"800",letterSpacing:1.3,color:"#A9B7AD",flex:1},heroTitle:{fontSize:27,fontWeight:"800",lineHeight:31,letterSpacing:-.8,color:"#F8FAF5",marginTop:17,marginBottom:22},progressMeta:{flexDirection:"row",justifyContent:"space-between",marginBottom:8},heroMeta:{fontSize:10,color:"#C1CCC2",fontWeight:"600"},progressTrack:{height:6,backgroundColor:"#35443A",borderRadius:8,overflow:"hidden"},progressFill:{height:6,backgroundColor:C.green,borderRadius:8},heroFooter:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginTop:18},heroFootText:{fontSize:10,color:"#AEBBB0"},heroBadge:{flexDirection:"row",alignItems:"center",gap:5,backgroundColor:"#2C3B31",paddingHorizontal:9,paddingVertical:6,borderRadius:20},heroBadgeText:{fontSize:8,fontWeight:"800",letterSpacing:.6,color:C.green},
 metricGrid:{flexDirection:"row",gap:11,marginBottom:23},metricCard:{flex:1,backgroundColor:C.surface,borderRadius:19,padding:14,borderWidth:1,borderColor:C.line},metricIcon:{width:34,height:34,borderRadius:11,alignItems:"center",justifyContent:"center",marginBottom:11},metricValue:{fontSize:21,fontWeight:"800",letterSpacing:-.6,color:C.ink},metricLabel:{fontSize:10,color:C.muted,marginTop:4},sectionTitle:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:11,marginTop:5},sectionHeading:{fontSize:16,fontWeight:"800",letterSpacing:-.3,color:C.ink},actionText:{fontSize:10,fontWeight:"700",color:C.purple},
