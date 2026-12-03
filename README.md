@@ -10,8 +10,8 @@ Timera brings daily planning, alarms, tasks, routines and focus into one calm, c
 
 - Today dashboard with daily progress and schedule overview
 - Planner timeline
-- Tasks with local persistence
-- Android local notification alarms
+- Tasks with local persistence, including safe startup hydration before writes
+- Android local notification alarms (one-time scheduling in this foundation)
 - Focus timer
 - Bottom navigation and reusable visual components
 
@@ -36,6 +36,17 @@ Install EAS CLI, configure an Expo project, then run:
 eas build:configure
 eas build --platform android --profile preview
 ```
+
+## Known limitations and next milestones
+
+This is an early app foundation, not a production alarm-clock release. The current planner timeline is sample content, and alarms currently schedule one notification for the next occurrence. Repeating schedules, snooze, alarm dismissal/full-screen ringing, custom alarm tones, boot-time rescheduling and a dedicated settings screen are not implemented yet.
+
+Before release, the next engineering milestones are:
+
+1. Add editable calendar events and connect the planner to saved user data.
+2. Implement recurring alarms, snooze and reliable rescheduling.
+3. Add onboarding, settings, accessibility preferences and data export/backup.
+4. Validate the app on physical Android devices and generate signed preview/release builds.
 
 ## Alarm reliability
 
