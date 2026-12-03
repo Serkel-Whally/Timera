@@ -35,6 +35,7 @@ const initialTasks: Task[] = [
 const initialAlarms: Alarm[] = [];
 
 const pad = (n: number) => String(n).padStart(2, "0");
+const localDateISO = (date = new Date()) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 const todayLabel = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
 const greeting = () => {
   const h = new Date().getHours();
@@ -57,7 +58,7 @@ export default function HomeScreen() {
   const [eventModal, setEventModal] = useState(false);
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [eventTitle, setEventTitle] = useState("");
-  const [eventDate, setEventDate] = useState(new Date().toISOString().slice(0, 10));
+  const [eventDate, setEventDate] = useState(localDateISO());
   const [eventStart, setEventStart] = useState("09:00");
   const [eventEnd, setEventEnd] = useState("10:00");
   const [eventCategory, setEventCategory] = useState("Personal");
@@ -146,7 +147,8 @@ export default function HomeScreen() {
   const saveEvent = () => {
     const title = eventTitle.trim();
     if (!title) { Alert.alert("Add an event name", "Give this event a short, clear title."); return; }
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(eventDate) || Number.isNaN(new Date(eventDate + "T12:00:00").getTime())) {
+    const parsedDate = new Date(eventDate + "T12:00:00");
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(eventDate) || Number.isNaN(parsedDate.getTime()) || localDateISO(parsedDate) !== eventDate) {
       Alert.alert("Check the date", "Use YYYY-MM-DD, for example 2026-12-03."); return;
     }
     const validTime = (value: string) => /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value);
@@ -292,7 +294,7 @@ export default function HomeScreen() {
   const plannerScreen = () => (
     <>
       {header("YOUR TIME, YOUR WAY", "Planner", "A clearer view of what's ahead.")}
-      <View style={styles.dateCard}><Pressable style={styles.dateAdjust} onPress={()=>setPlannerDate((old)=>{const d=new Date(old+"T12:00:00");d.setDate(d.getDate()-1);return d.toISOString().slice(0,10);})}><Text style={styles.dateAdjustText}>‹</Text></Pressable><View style={{flex:1}}><Text style={styles.dateMonth}>{new Date(plannerDate+"T12:00:00").toLocaleDateString("en",{month:"long",year:"numeric"})}</Text><Text style={styles.dateWeek}>{new Date(plannerDate+"T12:00:00").toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric"})}</Text></View><Pressable style={styles.dateAdjust} onPress={()=>setPlannerDate((old)=>{const d=new Date(old+"T12:00:00");d.setDate(d.getDate()+1);return d.toISOString().slice(0,10);})}><Text style={styles.dateAdjustText}>›</Text></Pressable><Pressable onPress={()=>setPlannerDate(todayISO)}><CalendarDays size={22} color={C.purple}/></Pressable></View>
+      <View style={styles.dateCard}><Pressable style={styles.dateAdjust} onPress={()=>setPlannerDate((old)=>{const d=new Date(old+"T12:00:00");d.setDate(d.getDate()-1);return localDateISO(d);})}><Text style={styles.dateAdjustText}>‹</Text></Pressable><View style={{flex:1}}><Text style={styles.dateMonth}>{new Date(plannerDate+"T12:00:00").toLocaleDateString("en",{month:"long",year:"numeric"})}</Text><Text style={styles.dateWeek}>{new Date(plannerDate+"T12:00:00").toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric"})}</Text></View><Pressable style={styles.dateAdjust} onPress={()=>setPlannerDate((old)=>{const d=new Date(old+"T12:00:00");d.setDate(d.getDate()+1);return d.toISOString().slice(0,10);})}><Text style={styles.dateAdjustText}>›</Text></Pressable><Pressable onPress={()=>setPlannerDate(todayISO)}><CalendarDays size={22} color={C.purple}/></Pressable></View>
       <SectionTitle title="Your timeline" action="Add event" onPress={openNewEvent}/>
       <View style={styles.card}>
         {plannerEvents.length ? plannerEvents.map((event)=><Pressable key={event.id} onPress={()=>openEditEvent(event)} style={styles.plannerRow}><Text style={styles.plannerTime}>{event.start}</Text><View style={[styles.plannerEvent,{backgroundColor:eventColor(event.category)}]}><Text style={styles.eventName}>{event.title}</Text><Text style={styles.eventMeta}>{event.category} · {event.start}–{event.end}</Text></View><ChevronRight size={15} color="#B7C0B8"/></Pressable>) : <Text style={styles.emptyText}>No events planned for this day.</Text>}
