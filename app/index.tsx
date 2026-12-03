@@ -62,7 +62,7 @@ export default function HomeScreen() {
   const [eventStart, setEventStart] = useState("09:00");
   const [eventEnd, setEventEnd] = useState("10:00");
   const [eventCategory, setEventCategory] = useState("Personal");
-  const [plannerDate, setPlannerDate] = useState(new Date().toISOString().slice(0, 10));
+  const [plannerDate, setPlannerDate] = useState(localDateISO());
   const [taskModal, setTaskModal] = useState(false);
   const [alarmModal, setAlarmModal] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
@@ -120,7 +120,7 @@ export default function HomeScreen() {
   const progress = tasks.length ? completed / tasks.length : 0;
   const nextAlarm = useMemo(() => alarms.filter((a) => a.enabled).sort((a,b) => a.time.localeCompare(b.time))[0], [alarms]);
 
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const todayISO = localDateISO();
   const todaysEvents = useMemo(() => events.filter((event) => event.date === todayISO).sort((a,b) => a.start.localeCompare(b.start)), [events, todayISO]);
   const plannerEvents = useMemo(() => events.filter((event) => event.date === plannerDate).sort((a,b) => a.start.localeCompare(b.start)), [events, plannerDate]);
 
@@ -148,10 +148,10 @@ export default function HomeScreen() {
     const title = eventTitle.trim();
     if (!title) { Alert.alert("Add an event name", "Give this event a short, clear title."); return; }
     const parsedDate = new Date(eventDate + "T12:00:00");
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(eventDate) || Number.isNaN(parsedDate.getTime()) || localDateISO(parsedDate) !== eventDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate) || Number.isNaN(parsedDate.getTime()) || localDateISO(parsedDate) !== eventDate) {
       Alert.alert("Check the date", "Use YYYY-MM-DD, for example 2026-12-03."); return;
     }
-    const validTime = (value: string) => /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value);
+    const validTime = (value: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
     if (!validTime(eventStart) || !validTime(eventEnd) || eventEnd <= eventStart) {
       Alert.alert("Check the time", "Enter valid 24-hour times, and make sure the end is after the start."); return;
     }
@@ -294,7 +294,7 @@ export default function HomeScreen() {
   const plannerScreen = () => (
     <>
       {header("YOUR TIME, YOUR WAY", "Planner", "A clearer view of what's ahead.")}
-      <View style={styles.dateCard}><Pressable style={styles.dateAdjust} onPress={()=>setPlannerDate((old)=>{const d=new Date(old+"T12:00:00");d.setDate(d.getDate()-1);return localDateISO(d);})}><Text style={styles.dateAdjustText}>‹</Text></Pressable><View style={{flex:1}}><Text style={styles.dateMonth}>{new Date(plannerDate+"T12:00:00").toLocaleDateString("en",{month:"long",year:"numeric"})}</Text><Text style={styles.dateWeek}>{new Date(plannerDate+"T12:00:00").toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric"})}</Text></View><Pressable style={styles.dateAdjust} onPress={()=>setPlannerDate((old)=>{const d=new Date(old+"T12:00:00");d.setDate(d.getDate()+1);return d.toISOString().slice(0,10);})}><Text style={styles.dateAdjustText}>›</Text></Pressable><Pressable onPress={()=>setPlannerDate(todayISO)}><CalendarDays size={22} color={C.purple}/></Pressable></View>
+      <View style={styles.dateCard}><Pressable style={styles.dateAdjust} onPress={()=>setPlannerDate((old)=>{const d=new Date(old+"T12:00:00");d.setDate(d.getDate()-1);return localDateISO(d);})}><Text style={styles.dateAdjustText}>‹</Text></Pressable><View style={{flex:1}}><Text style={styles.dateMonth}>{new Date(plannerDate+"T12:00:00").toLocaleDateString("en",{month:"long",year:"numeric"})}</Text><Text style={styles.dateWeek}>{new Date(plannerDate+"T12:00:00").toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric"})}</Text></View><Pressable style={styles.dateAdjust} onPress={()=>setPlannerDate((old)=>{const d=new Date(old+"T12:00:00");d.setDate(d.getDate()+1);return localDateISO(d);})}><Text style={styles.dateAdjustText}>›</Text></Pressable><Pressable onPress={()=>setPlannerDate(todayISO)}><CalendarDays size={22} color={C.purple}/></Pressable></View>
       <SectionTitle title="Your timeline" action="Add event" onPress={openNewEvent}/>
       <View style={styles.card}>
         {plannerEvents.length ? plannerEvents.map((event)=><Pressable key={event.id} onPress={()=>openEditEvent(event)} style={styles.plannerRow}><Text style={styles.plannerTime}>{event.start}</Text><View style={[styles.plannerEvent,{backgroundColor:eventColor(event.category)}]}><Text style={styles.eventName}>{event.title}</Text><Text style={styles.eventMeta}>{event.category} · {event.start}–{event.end}</Text></View><ChevronRight size={15} color="#B7C0B8"/></Pressable>) : <Text style={styles.emptyText}>No events planned for this day.</Text>}
