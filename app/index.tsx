@@ -115,6 +115,9 @@ export default function HomeScreen() {
         if (savedRoutines) {
           try { setRoutines(JSON.parse(savedRoutines)); } catch { /* Keep safe defaults if stored data is invalid. */ }
         }
+        if (savedFocusSessions) {
+          try { setFocusSessions(JSON.parse(savedFocusSessions)); } catch { /* Keep safe defaults if stored data is invalid. */ }
+        }
       } catch {
         // Continue with safe defaults when local storage is unavailable.
       } finally {
