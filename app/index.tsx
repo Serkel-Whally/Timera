@@ -16,6 +16,8 @@ type Tab = "Today" | "Planner" | "Tasks" | "Alarms" | "Focus";
 type Task = { id: string; title: string; done: boolean; time?: string };
 type Alarm = { id: string; label: string; time: string; days: string; enabled: boolean; notificationId?: string; notificationIds?: string[] };
 type PlannerEvent = { id: string; title: string; date: string; start: string; end: string; category: string; reminderMinutes?: number; notificationId?: string };
+type Habit = { id: string; name: string; completedDates: string[] };
+type Routine = { id: string; title: string; time: string; days: number[]; enabled: boolean };
 const EVENT_CATEGORIES = ["Personal", "Work", "Focus", "Health", "Break"];
 const WEEKDAYS = [{ label: "S", name: "Sun", value: 0 }, { label: "M", name: "Mon", value: 1 }, { label: "T", name: "Tue", value: 2 }, { label: "W", name: "Wed", value: 3 }, { label: "T", name: "Thu", value: 4 }, { label: "F", name: "Fri", value: 5 }, { label: "S", name: "Sat", value: 6 }];
 
@@ -55,6 +57,14 @@ export default function HomeScreen() {
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [alarms, setAlarms] = useState<Alarm[]>(initialAlarms);
   const [events, setEvents] = useState<PlannerEvent[]>([]);
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [routines, setRoutines] = useState<Routine[]>([]);
+  const [habitModal, setHabitModal] = useState(false);
+  const [routineModal, setRoutineModal] = useState(false);
+  const [habitName, setHabitName] = useState("");
+  const [routineTitle, setRoutineTitle] = useState("");
+  const [routineTime, setRoutineTime] = useState("08:00");
+  const [routineDays, setRoutineDays] = useState<number[]>([1,2,3,4,5]);
   const [eventModal, setEventModal] = useState(false);
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [eventTitle, setEventTitle] = useState("");
@@ -80,16 +90,27 @@ export default function HomeScreen() {
     let mounted = true;
     const hydrate = async () => {
       try {
-        const values = await AsyncStorage.multiGet(["@timera/tasks", "@timera/alarms", "@timera/events"]);
+        const values = await AsyncStorage.multiGet(["@timera/tasks", "@timera/alarms", "@timera/events", "@timera/habits", "@timera/routines"]);
         if (!mounted) return;
         const savedTasks = values[0][1];
         const savedAlarms = values[1][1];
         const savedEvents = values[2][1];
+        const savedHabits = values[3][1];
+        const savedRoutines = values[4][1];
         if (savedTasks) {
           try { setTasks(JSON.parse(savedTasks)); } catch { /* Keep safe defaults if stored data is invalid. */ }
         }
         if (savedAlarms) {
           try { setAlarms(JSON.parse(savedAlarms)); } catch { /* Keep safe defaults if stored data is invalid. */ }
+        }
+        if (savedEvents) {
+          try { setEvents(JSON.parse(savedEvents)); } catch { /* Keep safe defaults if stored data is invalid. */ }
+        }
+        if (savedHabits) {
+          try { setHabits(JSON.parse(savedHabits)); } catch { /* Keep safe defaults if stored data is invalid. */ }
+        }
+        if (savedRoutines) {
+          try { setRoutines(JSON.parse(savedRoutines)); } catch { /* Keep safe defaults if stored data is invalid. */ }
         }
       } catch {
         // Continue with safe defaults when local storage is unavailable.
@@ -108,6 +129,15 @@ export default function HomeScreen() {
   useEffect(() => {
     if (storageReady) AsyncStorage.setItem("@timera/alarms", JSON.stringify(alarms)).catch(() => undefined);
   }, [alarms, storageReady]);
+  useEffect(() => {
+    if (storageReady) AsyncStorage.setItem("@timera/events", JSON.stringify(events)).catch(() => undefined);
+  }, [events, storageReady]);
+  useEffect(() => {
+    if (storageReady) AsyncStorage.setItem("@timera/habits", JSON.stringify(habits)).catch(() => undefined);
+  }, [habits, storageReady]);
+  useEffect(() => {
+    if (storageReady) AsyncStorage.setItem("@timera/routines", JSON.stringify(routines)).catch(() => undefined);
+  }, [routines, storageReady]);
 
   useEffect(() => {
     if (!focusRunning) return;
@@ -123,6 +153,10 @@ export default function HomeScreen() {
   const nextAlarm = useMemo(() => alarms.filter((a) => a.enabled).sort((a,b) => a.time.localeCompare(b.time))[0], [alarms]);
 
   const todayISO = localDateISO();
+  const completedHabits = habits.filter((habit) => habit.completedDates.includes(todayISO)).length;
+  const habitProgress = habits.length ? completedHabits / habits.length : 0;
+  const todayWeekday = new Date().getDay();
+  const todaysRoutines = routines.filter((routine) => routine.enabled && routine.days.includes(todayWeekday)).sort((a,b) => a.time.localeCompare(b.time));
   const todaysEvents = useMemo(() => events.filter((event) => event.date === todayISO).sort((a,b) => a.start.localeCompare(b.start)), [events, todayISO]);
   const plannerEvents = useMemo(() => events.filter((event) => event.date === plannerDate).sort((a,b) => a.start.localeCompare(b.start)), [events, plannerDate]);
   const shiftDate = (date: string, amount: number) => { const d = new Date(date + "T12:00:00"); d.setDate(d.getDate() + amount); return localDateISO(d); };
@@ -289,6 +323,25 @@ export default function HomeScreen() {
   };
 
   const toggleTask = (id: string) => setTasks((old) => old.map((t) => t.id === id ? { ...t, done: !t.done } : t));
+  const addHabit = () => {
+    const name = habitName.trim();
+    if (!name) { Alert.alert("Name your habit", "Add a short name such as Read for 15 minutes."); return; }
+    if (habits.some((habit) => habit.name.toLowerCase() === name.toLowerCase())) { Alert.alert("Habit already exists", "Choose a different name or keep tracking the existing habit."); return; }
+    setHabits((old) => [...old, { id: Date.now().toString(), name, completedDates: [] }]);
+    setHabitName(""); setHabitModal(false);
+  };
+  const toggleHabit = (habit: Habit) => setHabits((old) => old.map((item) => item.id === habit.id ? { ...item, completedDates: item.completedDates.includes(todayISO) ? item.completedDates.filter((date) => date !== todayISO) : [...item.completedDates, todayISO] } : item));
+  const addRoutine = () => {
+    const title = routineTitle.trim();
+    if (!title) { Alert.alert("Name your routine", "Add a clear name for this routine."); return; }
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(routineTime)) { Alert.alert("Check the time", "Use 24-hour time, such as 08:00."); return; }
+    if (!routineDays.length) { Alert.alert("Choose repeat days", "Select at least one day for this routine."); return; }
+    setRoutines((old) => [...old, { id: Date.now().toString(), title, time: routineTime, days: routineDays, enabled: true }].sort((a,b) => a.time.localeCompare(b.time)));
+    setRoutineTitle(""); setRoutineTime("08:00"); setRoutineDays([1,2,3,4,5]); setRoutineModal(false);
+  };
+  const toggleRoutine = (id: string) => setRoutines((old) => old.map((routine) => routine.id === id ? { ...routine, enabled: !routine.enabled } : routine));
+  const deleteHabit = (id: string) => Alert.alert("Remove this habit?", "Its completion history will also be removed.", [{ text: "Keep", style: "cancel" }, { text: "Remove", style: "destructive", onPress: () => setHabits((old) => old.filter((habit) => habit.id !== id)) }]);
+  const deleteRoutine = (id: string) => Alert.alert("Remove this routine?", "This routine will be deleted from your list.", [{ text: "Keep", style: "cancel" }, { text: "Remove", style: "destructive", onPress: () => setRoutines((old) => old.filter((routine) => routine.id !== id)) }]);
   const selectTab = (next: Tab) => { setTab(next); setFocusRunning(false); };
 
   const header = (eyebrow: string, title: string, subtitle?: string) => (
@@ -332,6 +385,11 @@ export default function HomeScreen() {
       <View style={styles.card}>
         {todaysEvents.length ? todaysEvents.map((event, index) => <Pressable key={event.id} onPress={() => openEditEvent(event)} style={[styles.timelineItem,{marginBottom:index===todaysEvents.length-1?0:4}]}><View style={styles.timelineTime}><Text style={styles.timeText}>{event.start}</Text><Text style={styles.timeAm}>{event.end}</Text></View><View style={[styles.timelineLine,{backgroundColor:event.category==="Work"?C.purple:event.category==="Break"?"#E9B17D":"#9BC47D"}]}/><View style={[styles.eventCard,{backgroundColor:eventColor(event.category)}]}><Text style={styles.eventName}>{event.title}</Text><Text style={styles.eventMeta}>{event.category} · until {event.end}</Text></View></Pressable>) : <Text style={styles.emptyText}>Your day is open. Add an event in the planner.</Text>}
       </View>
+      <SectionTitle title="Daily habits" action="Add habit" onPress={() => setHabitModal(true)} />
+      <View style={styles.habitSummary}><View style={{flex:1}}><Text style={styles.habitSummaryTitle}>Your consistency</Text><Text style={styles.habitSummaryMeta}>{completedHabits} of {habits.length} completed today</Text></View><Text style={styles.habitSummaryPercent}>{Math.round(habitProgress*100)}%</Text></View>
+      <View style={styles.card}>{habits.length ? habits.map((habit) => { const done = habit.completedDates.includes(todayISO); return <View key={habit.id} style={styles.habitRow}><Pressable onPress={() => toggleHabit(habit)} style={styles.habitCheck}>{done ? <CheckCircle2 size={21} color="#719C54"/> : <Circle size={21} color="#B9C2BA"/>}</Pressable><Pressable style={{flex:1}} onPress={() => toggleHabit(habit)}><Text style={[styles.taskText,done&&styles.taskDone]}>{habit.name}</Text><Text style={styles.taskTime}>{done ? "Completed today" : "Tap to mark complete"}</Text></Pressable><Pressable onPress={() => deleteHabit(habit.id)}><X size={16} color="#B7C0B8"/></Pressable></View>; }) : <Text style={styles.emptyText}>Start with one small habit you want to build.</Text>}</View>
+      <SectionTitle title="Routines" action="Create routine" onPress={() => setRoutineModal(true)} />
+      <View style={styles.card}>{todaysRoutines.length ? todaysRoutines.map((routine) => <View key={routine.id} style={styles.routineRow}><View style={styles.routineTime}><Text style={styles.routineTimeText}>{routine.time}</Text></View><View style={{flex:1}}><Text style={styles.taskText}>{routine.title}</Text><Text style={styles.taskTime}>Repeats {routine.days.length===7?"every day":routine.days.map((day)=>WEEKDAYS[day].name).join(", ")}</Text></View><Pressable onPress={() => toggleRoutine(routine.id)} style={[styles.switch,routine.enabled&&styles.switchOn]}><View style={[styles.switchKnob,routine.enabled&&styles.switchKnobOn]}/></Pressable><Pressable onPress={() => deleteRoutine(routine.id)} style={{paddingLeft:8}}><X size={15} color="#B7C0B8"/></Pressable></View>) : <Text style={styles.emptyText}>No routines scheduled for today. Create a morning or evening rhythm.</Text>}</View>
       <SectionTitle title="Top priorities" action="See all" onPress={() => selectTab("Tasks")} />
       <View style={styles.card}>{taskRows(3)}</View>
       <View style={styles.nextAlarmCard}><View style={styles.nextAlarmIcon}><Sunrise size={22} color={C.greenDark}/></View><View style={{flex:1}}><Text style={styles.nextAlarmCaption}>UP NEXT · ALARM</Text><Text style={styles.nextAlarmTitle}>{nextAlarm ? nextAlarm.time + " · " + nextAlarm.label : "No alarms set"}</Text></View><Pressable onPress={() => selectTab("Alarms")}><ChevronRight size={20} color={C.greenDark}/></Pressable></View>
@@ -410,6 +468,12 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>{renderScreen()}</ScrollView>
       <View style={styles.bottomNav}>{navItems.map(({key,icon:Icon})=>{const active=tab===key;return <Pressable key={key} onPress={()=>selectTab(key)} style={styles.navItem}><View style={[styles.navIconWrap,active&&styles.navIconActive]}><Icon size={20} color={active?C.greenDark:"#929D95"} strokeWidth={active?2.5:2}/></View><Text style={[styles.navLabel,active&&styles.navLabelActive]}>{key}</Text></Pressable>;})}</View>
 
+      <Modal visible={habitModal} transparent animationType="slide" onRequestClose={()=>setHabitModal(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.modalBackdrop}><View style={styles.modalSheet}><View style={styles.modalHandle}/><View style={styles.modalHeading}><Text style={styles.modalTitle}>Add a daily habit</Text><Pressable onPress={()=>setHabitModal(false)}><X size={21} color={C.muted}/></Pressable></View><Text style={styles.inputLabel}>HABIT NAME</Text><TextInput value={habitName} onChangeText={setHabitName} placeholder="e.g. Read for 15 minutes" placeholderTextColor="#A3ADA5" style={styles.textInput} autoFocus/><Text style={styles.helperText}>Check it off each day. Your completion history is saved on this device.</Text><Pressable style={styles.modalPrimary} onPress={addHabit}><Text style={styles.modalPrimaryText}>Add habit</Text></Pressable></View></KeyboardAvoidingView>
+      </Modal>
+      <Modal visible={routineModal} transparent animationType="slide" onRequestClose={()=>setRoutineModal(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.modalBackdrop}><ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled"><View style={styles.modalSheet}><View style={styles.modalHandle}/><View style={styles.modalHeading}><Text style={styles.modalTitle}>Create a routine</Text><Pressable onPress={()=>setRoutineModal(false)}><X size={21} color={C.muted}/></Pressable></View><Text style={styles.inputLabel}>ROUTINE NAME</Text><TextInput value={routineTitle} onChangeText={setRoutineTitle} placeholder="e.g. Morning stretch" placeholderTextColor="#A3ADA5" style={styles.textInput}/><Text style={[styles.inputLabel,{marginTop:16}]}>TIME · 24-HOUR FORMAT</Text><TextInput value={routineTime} onChangeText={setRoutineTime} placeholder="08:00" maxLength={5} keyboardType="numbers-and-punctuation" placeholderTextColor="#A3ADA5" style={styles.textInput}/><Text style={[styles.inputLabel,{marginTop:16}]}>REPEAT ON</Text><View style={styles.daysRow}>{WEEKDAYS.map((day)=><Pressable key={day.value} onPress={()=>setRoutineDays((old)=>old.includes(day.value)?old.filter((value)=>value!==day.value):[...old,day.value].sort())} style={[styles.dayChip,routineDays.includes(day.value)&&styles.dayChipActive]}><Text style={[styles.dayChipText,routineDays.includes(day.value)&&styles.dayChipTextActive]}>{day.label}</Text></Pressable>)}</View><Pressable style={styles.modalPrimary} onPress={addRoutine}><Text style={styles.modalPrimaryText}>Save routine</Text></Pressable></View></ScrollView></KeyboardAvoidingView>
+      </Modal>
       <Modal visible={taskModal} transparent animationType="slide" onRequestClose={()=>setTaskModal(false)}>
         <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.modalBackdrop}><View style={styles.modalSheet}><View style={styles.modalHandle}/><View style={styles.modalHeading}><Text style={styles.modalTitle}>New task</Text><Pressable onPress={()=>setTaskModal(false)}><X size={21} color={C.muted}/></Pressable></View><Text style={styles.inputLabel}>WHAT NEEDS TO GET DONE?</Text><TextInput value={taskTitle} onChangeText={setTaskTitle} placeholder="e.g. Prepare for tomorrow" placeholderTextColor="#A3ADA5" style={styles.textInput} autoFocus/><Pressable style={styles.modalPrimary} onPress={addTask}><Text style={styles.modalPrimaryText}>Add task</Text></Pressable></View></KeyboardAvoidingView>
       </Modal>
@@ -424,7 +488,7 @@ export default function HomeScreen() {
 }
 
 const styles=StyleSheet.create({
-safe:{flex:1,backgroundColor:C.bg},topBar:{height:54,flexDirection:"row",alignItems:"center",paddingHorizontal:22,gap:9},brandMark:{width:30,height:30,borderRadius:10,backgroundColor:C.green,alignItems:"center",justifyContent:"center"},brand:{fontSize:21,fontWeight:"800",letterSpacing:-1.1,color:C.ink},topAction:{width:36,height:36,borderRadius:12,backgroundColor:"#ECEFEA",alignItems:"center",justifyContent:"center"},
+safe:{flex:1,backgroundColor:C.bg},habitSummary:{backgroundColor:C.softGreen,borderRadius:16,padding:14,flexDirection:"row",alignItems:"center",marginBottom:10},habitSummaryTitle:{fontSize:12,fontWeight:"800",color:C.ink},habitSummaryMeta:{fontSize:9,color:C.muted,marginTop:4},habitSummaryPercent:{fontSize:21,fontWeight:"800",color:"#5E8748"},habitRow:{minHeight:58,flexDirection:"row",alignItems:"center",gap:10,borderBottomWidth:1,borderBottomColor:"#F0F2EF"},habitCheck:{width:28,alignItems:"center"},routineRow:{minHeight:65,flexDirection:"row",alignItems:"center",gap:10,borderBottomWidth:1,borderBottomColor:"#F0F2EF"},routineTime:{width:48,backgroundColor:C.lavender,borderRadius:9,paddingVertical:8,alignItems:"center"},routineTimeText:{fontSize:10,fontWeight:"800",color:C.purple},topBar:{height:54,flexDirection:"row",alignItems:"center",paddingHorizontal:22,gap:9},brandMark:{width:30,height:30,borderRadius:10,backgroundColor:C.green,alignItems:"center",justifyContent:"center"},brand:{fontSize:21,fontWeight:"800",letterSpacing:-1.1,color:C.ink},topAction:{width:36,height:36,borderRadius:12,backgroundColor:"#ECEFEA",alignItems:"center",justifyContent:"center"},
 scrollContent:{paddingHorizontal:22,paddingTop:15,paddingBottom:28},pageHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:21},eyebrow:{fontSize:9,fontWeight:"800",letterSpacing:1.55,color:C.muted,marginBottom:7},pageTitle:{fontSize:29,fontWeight:"800",letterSpacing:-1.2,color:C.ink},subTitle:{fontSize:12,color:C.muted,marginTop:5},avatar:{width:40,height:40,borderRadius:15,backgroundColor:C.dark,alignItems:"center",justifyContent:"center"},avatarText:{color:C.green,fontWeight:"800",fontSize:16},
 heroCard:{backgroundColor:C.dark,borderRadius:24,padding:21,marginBottom:14},heroTop:{flexDirection:"row",alignItems:"center",gap:8},liveDot:{width:7,height:7,borderRadius:4,backgroundColor:C.green},heroKicker:{fontSize:9,fontWeight:"800",letterSpacing:1.3,color:"#A9B7AD",flex:1},heroTitle:{fontSize:27,fontWeight:"800",lineHeight:31,letterSpacing:-.8,color:"#F8FAF5",marginTop:17,marginBottom:22},progressMeta:{flexDirection:"row",justifyContent:"space-between",marginBottom:8},heroMeta:{fontSize:10,color:"#C1CCC2",fontWeight:"600"},progressTrack:{height:6,backgroundColor:"#35443A",borderRadius:8,overflow:"hidden"},progressFill:{height:6,backgroundColor:C.green,borderRadius:8},heroFooter:{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginTop:18},heroFootText:{fontSize:10,color:"#AEBBB0"},heroBadge:{flexDirection:"row",alignItems:"center",gap:5,backgroundColor:"#2C3B31",paddingHorizontal:9,paddingVertical:6,borderRadius:20},heroBadgeText:{fontSize:8,fontWeight:"800",letterSpacing:.6,color:C.green},
 metricGrid:{flexDirection:"row",gap:11,marginBottom:23},metricCard:{flex:1,backgroundColor:C.surface,borderRadius:19,padding:14,borderWidth:1,borderColor:C.line},metricIcon:{width:34,height:34,borderRadius:11,alignItems:"center",justifyContent:"center",marginBottom:11},metricValue:{fontSize:21,fontWeight:"800",letterSpacing:-.6,color:C.ink},metricLabel:{fontSize:10,color:C.muted,marginTop:4},sectionTitle:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:11,marginTop:5},sectionHeading:{fontSize:16,fontWeight:"800",letterSpacing:-.3,color:C.ink},actionText:{fontSize:10,fontWeight:"700",color:C.purple},
