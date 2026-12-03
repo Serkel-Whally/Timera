@@ -58,16 +58,39 @@ export default function HomeScreen() {
   const [focusMinutes, setFocusMinutes] = useState(25);
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [focusRunning, setFocusRunning] = useState(false);
+  const [storageReady, setStorageReady] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.multiGet(["@timera/tasks", "@timera/alarms"]).then(([t, a]) => {
-      if (t[1]) setTasks(JSON.parse(t[1]));
-      if (a[1]) setAlarms(JSON.parse(a[1]));
-    }).catch(() => undefined);
+    let mounted = true;
+    const hydrate = async () => {
+      try {
+        const values = await AsyncStorage.multiGet(["@timera/tasks", "@timera/alarms"]);
+        if (!mounted) return;
+        const savedTasks = values[0][1];
+        const savedAlarms = values[1][1];
+        if (savedTasks) {
+          try { setTasks(JSON.parse(savedTasks)); } catch { /* Keep safe defaults if stored data is invalid. */ }
+        }
+        if (savedAlarms) {
+          try { setAlarms(JSON.parse(savedAlarms)); } catch { /* Keep safe defaults if stored data is invalid. */ }
+        }
+      } catch {
+        // Continue with safe defaults when local storage is unavailable.
+      } finally {
+        if (mounted) setStorageReady(true);
+      }
+    };
+    hydrate();
+    return () => { mounted = false; };
   }, []);
 
-  useEffect(() => { AsyncStorage.setItem("@timera/tasks", JSON.stringify(tasks)).catch(() => undefined); }, [tasks]);
-  useEffect(() => { AsyncStorage.setItem("@timera/alarms", JSON.stringify(alarms)).catch(() => undefined); }, [alarms]);
+  // Never persist initial defaults before the saved state has finished loading.
+  useEffect(() => {
+    if (storageReady) AsyncStorage.setItem("@timera/tasks", JSON.stringify(tasks)).catch(() => undefined);
+  }, [tasks, storageReady]);
+  useEffect(() => {
+    if (storageReady) AsyncStorage.setItem("@timera/alarms", JSON.stringify(alarms)).catch(() => undefined);
+  }, [alarms, storageReady]);
 
   useEffect(() => {
     if (!focusRunning) return;
