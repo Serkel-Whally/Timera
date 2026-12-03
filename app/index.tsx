@@ -15,6 +15,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 type Tab = "Today" | "Planner" | "Tasks" | "Alarms" | "Focus";
 type Task = { id: string; title: string; done: boolean; time?: string };
 type Alarm = { id: string; label: string; time: string; days: string; enabled: boolean; notificationId?: string; notificationIds?: string[] };
+type PlannerEvent = { id: string; title: string; date: string; start: string; end: string; category: string };
+const EVENT_CATEGORIES = ["Personal", "Work", "Focus", "Health", "Break"];
 const WEEKDAYS = [{ label: "S", name: "Sun", value: 0 }, { label: "M", name: "Mon", value: 1 }, { label: "T", name: "Tue", value: 2 }, { label: "W", name: "Wed", value: 3 }, { label: "T", name: "Thu", value: 4 }, { label: "F", name: "Fri", value: 5 }, { label: "S", name: "Sat", value: 6 }];
 
 const C = {
@@ -51,6 +53,15 @@ export default function HomeScreen() {
   const [tab, setTab] = useState<Tab>("Today");
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [alarms, setAlarms] = useState<Alarm[]>(initialAlarms);
+  const [events, setEvents] = useState<PlannerEvent[]>([]);
+  const [eventModal, setEventModal] = useState(false);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [eventTitle, setEventTitle] = useState("");
+  const [eventDate, setEventDate] = useState(new Date().toISOString().slice(0, 10));
+  const [eventStart, setEventStart] = useState("09:00");
+  const [eventEnd, setEventEnd] = useState("10:00");
+  const [eventCategory, setEventCategory] = useState("Personal");
+  const [plannerDate, setPlannerDate] = useState(new Date().toISOString().slice(0, 10));
   const [taskModal, setTaskModal] = useState(false);
   const [alarmModal, setAlarmModal] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
@@ -66,10 +77,11 @@ export default function HomeScreen() {
     let mounted = true;
     const hydrate = async () => {
       try {
-        const values = await AsyncStorage.multiGet(["@timera/tasks", "@timera/alarms"]);
+        const values = await AsyncStorage.multiGet(["@timera/tasks", "@timera/alarms", "@timera/events"]);
         if (!mounted) return;
         const savedTasks = values[0][1];
         const savedAlarms = values[1][1];
+        const savedEvents = values[2][1];
         if (savedTasks) {
           try { setTasks(JSON.parse(savedTasks)); } catch { /* Keep safe defaults if stored data is invalid. */ }
         }
@@ -106,6 +118,56 @@ export default function HomeScreen() {
   const completed = tasks.filter((t) => t.done).length;
   const progress = tasks.length ? completed / tasks.length : 0;
   const nextAlarm = useMemo(() => alarms.filter((a) => a.enabled).sort((a,b) => a.time.localeCompare(b.time))[0], [alarms]);
+
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const todaysEvents = useMemo(() => events.filter((event) => event.date === todayISO).sort((a,b) => a.start.localeCompare(b.start)), [events, todayISO]);
+  const plannerEvents = useMemo(() => events.filter((event) => event.date === plannerDate).sort((a,b) => a.start.localeCompare(b.start)), [events, plannerDate]);
+
+  const openNewEvent = () => {
+    setEditingEventId(null);
+    setEventTitle("");
+    setEventDate(plannerDate);
+    setEventStart("09:00");
+    setEventEnd("10:00");
+    setEventCategory("Personal");
+    setEventModal(true);
+  };
+
+  const openEditEvent = (event: PlannerEvent) => {
+    setEditingEventId(event.id);
+    setEventTitle(event.title);
+    setEventDate(event.date);
+    setEventStart(event.start);
+    setEventEnd(event.end);
+    setEventCategory(event.category);
+    setEventModal(true);
+  };
+
+  const saveEvent = () => {
+    const title = eventTitle.trim();
+    if (!title) { Alert.alert("Add an event name", "Give this event a short, clear title."); return; }
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(eventDate) || Number.isNaN(new Date(eventDate + "T12:00:00").getTime())) {
+      Alert.alert("Check the date", "Use YYYY-MM-DD, for example 2026-12-03."); return;
+    }
+    const validTime = (value: string) => /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value);
+    if (!validTime(eventStart) || !validTime(eventEnd) || eventEnd <= eventStart) {
+      Alert.alert("Check the time", "Enter valid 24-hour times, and make sure the end is after the start."); return;
+    }
+    const nextEvent: PlannerEvent = { id: editingEventId || Date.now().toString(), title, date: eventDate, start: eventStart, end: eventEnd, category: eventCategory };
+    setEvents((old) => editingEventId ? old.map((event) => event.id === editingEventId ? nextEvent : event) : [...old, nextEvent]);
+    setPlannerDate(eventDate);
+    setEventModal(false);
+  };
+
+  const deleteEvent = () => {
+    if (!editingEventId) return;
+    Alert.alert("Delete this event?", "This will remove it from your planner.", [
+      { text: "Keep event", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => { setEvents((old) => old.filter((event) => event.id !== editingEventId)); setEventModal(false); } },
+    ]);
+  };
+
+  const eventColor = (category: string) => category === "Work" ? C.lavender : category === "Focus" ? C.softGreen : category === "Break" ? C.peach : category === "Health" ? C.yellow : "#EEF1ED";
 
   const addTask = () => {
     const title = taskTitle.trim();
@@ -219,9 +281,7 @@ export default function HomeScreen() {
       </View>
       <SectionTitle title="Your schedule" action="Open planner" onPress={() => selectTab("Planner")} />
       <View style={styles.card}>
-        <View style={styles.timelineItem}><View style={styles.timelineTime}><Text style={styles.timeText}>09:00</Text><Text style={styles.timeAm}>AM</Text></View><View style={[styles.timelineLine,{backgroundColor:C.purple}]} /><View style={[styles.eventCard,{backgroundColor:C.lavender}]}><Text style={styles.eventName}>Plan your priorities</Text><Text style={styles.eventMeta}>Personal · 30 min</Text></View></View>
-        <View style={styles.timelineItem}><View style={styles.timelineTime}><Text style={styles.timeText}>10:00</Text><Text style={styles.timeAm}>AM</Text></View><View style={[styles.timelineLine,{backgroundColor:"#9BC47D"}]} /><View style={[styles.eventCard,{backgroundColor:C.softGreen}]}><Text style={styles.eventName}>Deep work session</Text><Text style={styles.eventMeta}>Focus time · 90 min</Text></View></View>
-        <View style={[styles.timelineItem,{marginBottom:0}]}><View style={styles.timelineTime}><Text style={styles.timeText}>01:00</Text><Text style={styles.timeAm}>PM</Text></View><View style={[styles.timelineLine,{backgroundColor:"#E9B17D"}]} /><View style={[styles.eventCard,{backgroundColor:C.peach}]}><Text style={styles.eventName}>Lunch & recharge</Text><Text style={styles.eventMeta}>Break · 45 min</Text></View></View>
+        {todaysEvents.length ? todaysEvents.map((event, index) => <Pressable key={event.id} onPress={() => openEditEvent(event)} style={[styles.timelineItem,{marginBottom:index===todaysEvents.length-1?0:4}]}><View style={styles.timelineTime}><Text style={styles.timeText}>{event.start}</Text><Text style={styles.timeAm}>{event.end}</Text></View><View style={[styles.timelineLine,{backgroundColor:event.category==="Work"?C.purple:event.category==="Break"?"#E9B17D":"#9BC47D"}]}/><View style={[styles.eventCard,{backgroundColor:eventColor(event.category)}]}><Text style={styles.eventName}>{event.title}</Text><Text style={styles.eventMeta}>{event.category} · until {event.end}</Text></View></Pressable>) : <Text style={styles.emptyText}>Your day is open. Add an event in the planner.</Text>}
       </View>
       <SectionTitle title="Top priorities" action="See all" onPress={() => selectTab("Tasks")} />
       <View style={styles.card}>{taskRows(3)}</View>
@@ -232,11 +292,12 @@ export default function HomeScreen() {
   const plannerScreen = () => (
     <>
       {header("YOUR TIME, YOUR WAY", "Planner", "A clearer view of what's ahead.")}
-      <View style={styles.dateCard}><Text style={styles.dateDay}>{new Date().getDate()}</Text><View style={{flex:1}}><Text style={styles.dateMonth}>{new Date().toLocaleDateString("en",{month:"long",year:"numeric"})}</Text><Text style={styles.dateWeek}>{todayLabel}</Text></View><CalendarDays size={23} color={C.purple}/></View>
-      <SectionTitle title="Today's timeline" action="Today" />
+      <View style={styles.dateCard}><Pressable style={styles.dateAdjust} onPress={()=>setPlannerDate((old)=>{const d=new Date(old+"T12:00:00");d.setDate(d.getDate()-1);return d.toISOString().slice(0,10);})}><Text style={styles.dateAdjustText}>‹</Text></Pressable><View style={{flex:1}}><Text style={styles.dateMonth}>{new Date(plannerDate+"T12:00:00").toLocaleDateString("en",{month:"long",year:"numeric"})}</Text><Text style={styles.dateWeek}>{new Date(plannerDate+"T12:00:00").toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric"})}</Text></View><Pressable style={styles.dateAdjust} onPress={()=>setPlannerDate((old)=>{const d=new Date(old+"T12:00:00");d.setDate(d.getDate()+1);return d.toISOString().slice(0,10);})}><Text style={styles.dateAdjustText}>›</Text></Pressable><Pressable onPress={()=>setPlannerDate(todayISO)}><CalendarDays size={22} color={C.purple}/></Pressable></View>
+      <SectionTitle title="Your timeline" action="Add event" onPress={openNewEvent}/>
       <View style={styles.card}>
-        {["08:00|Morning routine|Start your day gently|#EDF6E7","09:00|Plan your priorities|Personal · 30 min|#F0EEFF","10:00|Deep work session|Focus time · 90 min|#EDF6E7","13:00|Lunch & recharge|Break · 45 min|#FFF0E6","15:00|Project work|Work · 60 min|#FFF5D8","18:00|Read & unwind|Personal · 30 min|#F0EEFF"].map((item,i)=>{const [time,name,meta,color]=item.split("|");return <View key={time} style={styles.plannerRow}><Text style={styles.plannerTime}>{time}</Text><View style={[styles.plannerEvent,{backgroundColor:color}]}><Text style={styles.eventName}>{name}</Text><Text style={styles.eventMeta}>{meta}</Text></View></View>;})}
+        {plannerEvents.length ? plannerEvents.map((event)=><Pressable key={event.id} onPress={()=>openEditEvent(event)} style={styles.plannerRow}><Text style={styles.plannerTime}>{event.start}</Text><View style={[styles.plannerEvent,{backgroundColor:eventColor(event.category)}]}><Text style={styles.eventName}>{event.title}</Text><Text style={styles.eventMeta}>{event.category} · {event.start}–{event.end}</Text></View><ChevronRight size={15} color="#B7C0B8"/></Pressable>) : <Text style={styles.emptyText}>No events planned for this day.</Text>}
       </View>
+      <Pressable style={styles.addTaskButton} onPress={openNewEvent}><Plus size={18} color={C.dark}/><Text style={styles.addTaskText}>Add to your schedule</Text></Pressable>
       <View style={styles.tipCard}><Sparkles size={19} color={C.purple}/><View style={{flex:1}}><Text style={styles.tipTitle}>Give your day some breathing room</Text><Text style={styles.tipText}>Leave small gaps between plans. A flexible schedule is a sustainable one.</Text></View></View>
     </>
   );
@@ -301,6 +362,9 @@ export default function HomeScreen() {
       <Modal visible={taskModal} transparent animationType="slide" onRequestClose={()=>setTaskModal(false)}>
         <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.modalBackdrop}><View style={styles.modalSheet}><View style={styles.modalHandle}/><View style={styles.modalHeading}><Text style={styles.modalTitle}>New task</Text><Pressable onPress={()=>setTaskModal(false)}><X size={21} color={C.muted}/></Pressable></View><Text style={styles.inputLabel}>WHAT NEEDS TO GET DONE?</Text><TextInput value={taskTitle} onChangeText={setTaskTitle} placeholder="e.g. Prepare for tomorrow" placeholderTextColor="#A3ADA5" style={styles.textInput} autoFocus/><Pressable style={styles.modalPrimary} onPress={addTask}><Text style={styles.modalPrimaryText}>Add task</Text></Pressable></View></KeyboardAvoidingView>
       </Modal>
+      <Modal visible={eventModal} transparent animationType="slide" onRequestClose={()=>setEventModal(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.modalBackdrop}><ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled"><View style={styles.modalSheet}><View style={styles.modalHandle}/><View style={styles.modalHeading}><Text style={styles.modalTitle}>{editingEventId ? "Edit event" : "New event"}</Text><Pressable onPress={()=>setEventModal(false)}><X size={21} color={C.muted}/></Pressable></View><Text style={styles.inputLabel}>EVENT NAME</Text><TextInput value={eventTitle} onChangeText={setEventTitle} placeholder="e.g. Team meeting" placeholderTextColor="#A3ADA5" style={styles.textInput}/><Text style={[styles.inputLabel,{marginTop:16}]}>DATE · YYYY-MM-DD</Text><TextInput value={eventDate} onChangeText={setEventDate} placeholder="2026-12-03" placeholderTextColor="#A3ADA5" style={styles.textInput}/><View style={styles.eventTimeFields}><View style={{flex:1}}><Text style={styles.inputLabel}>START</Text><TextInput value={eventStart} onChangeText={setEventStart} placeholder="09:00" maxLength={5} keyboardType="numbers-and-punctuation" placeholderTextColor="#A3ADA5" style={styles.textInput}/></View><View style={{flex:1}}><Text style={styles.inputLabel}>END</Text><TextInput value={eventEnd} onChangeText={setEventEnd} placeholder="10:00" maxLength={5} keyboardType="numbers-and-punctuation" placeholderTextColor="#A3ADA5" style={styles.textInput}/></View></View><Text style={[styles.inputLabel,{marginTop:16}]}>CATEGORY</Text><View style={styles.categoryRow}>{EVENT_CATEGORIES.map((category)=><Pressable key={category} onPress={()=>setEventCategory(category)} style={[styles.categoryChip,eventCategory===category&&styles.categoryChipActive]}><Text style={[styles.categoryChipText,eventCategory===category&&styles.categoryChipTextActive]}>{category}</Text></Pressable>)}</View><Pressable style={styles.modalPrimary} onPress={saveEvent}><Text style={styles.modalPrimaryText}>{editingEventId ? "Save changes" : "Create event"}</Text></Pressable>{editingEventId ? <Pressable style={styles.deleteEventButton} onPress={deleteEvent}><Text style={styles.deleteEventText}>Delete event</Text></Pressable> : null}</View></ScrollView></KeyboardAvoidingView>
+      </Modal>
       <Modal visible={alarmModal} transparent animationType="slide" onRequestClose={()=>setAlarmModal(false)}>
         <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.modalBackdrop}><View style={styles.modalSheet}><View style={styles.modalHandle}/><View style={styles.modalHeading}><Text style={styles.modalTitle}>Create an alarm</Text><Pressable onPress={()=>setAlarmModal(false)}><X size={21} color={C.muted}/></Pressable></View><Text style={styles.inputLabel}>ALARM NAME</Text><TextInput value={alarmLabel} onChangeText={setAlarmLabel} placeholder="e.g. Wake up" placeholderTextColor="#A3ADA5" style={styles.textInput}/><Text style={[styles.inputLabel,{marginTop:18}]}>TIME · 24-HOUR FORMAT</Text><TextInput value={alarmTime} onChangeText={setAlarmTime} placeholder="07:00" keyboardType="numbers-and-punctuation" maxLength={5} placeholderTextColor="#A3ADA5" style={[styles.textInput,styles.timeInput]}/><Text style={[styles.inputLabel,{marginTop:18}]}>REPEAT</Text><View style={styles.daysRow}>{WEEKDAYS.map((day)=><Pressable key={day.value} onPress={()=>setSelectedDays((old)=>old.includes(day.value)?old.filter((v)=>v!==day.value):[...old,day.value].sort())} style={[styles.dayChip,selectedDays.includes(day.value)&&styles.dayChipActive]}><Text style={[styles.dayChipText,selectedDays.includes(day.value)&&styles.dayChipTextActive]}>{day.label}</Text></Pressable>)}</View><Text style={styles.helperText}>{selectedDays.length ? "This alarm repeats on the selected days each week." : "No days selected: this alarm rings once at the next occurrence."}</Text><Pressable style={styles.modalPrimary} onPress={addAlarm}><Text style={styles.modalPrimaryText}>Save alarm</Text></Pressable></View></KeyboardAvoidingView>
       </Modal>
@@ -315,10 +379,10 @@ heroCard:{backgroundColor:C.dark,borderRadius:24,padding:21,marginBottom:14},her
 metricGrid:{flexDirection:"row",gap:11,marginBottom:23},metricCard:{flex:1,backgroundColor:C.surface,borderRadius:19,padding:14,borderWidth:1,borderColor:C.line},metricIcon:{width:34,height:34,borderRadius:11,alignItems:"center",justifyContent:"center",marginBottom:11},metricValue:{fontSize:21,fontWeight:"800",letterSpacing:-.6,color:C.ink},metricLabel:{fontSize:10,color:C.muted,marginTop:4},sectionTitle:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:11,marginTop:5},sectionHeading:{fontSize:16,fontWeight:"800",letterSpacing:-.3,color:C.ink},actionText:{fontSize:10,fontWeight:"700",color:C.purple},
 card:{backgroundColor:C.surface,borderRadius:19,borderWidth:1,borderColor:C.line,paddingHorizontal:14,paddingVertical:5,marginBottom:21},timelineItem:{flexDirection:"row",alignItems:"stretch",minHeight:69,gap:11},timelineTime:{width:37,alignItems:"flex-start",paddingTop:13},timeText:{fontSize:11,fontWeight:"800",color:C.ink},timeAm:{fontSize:8,color:C.muted,marginTop:2},timelineLine:{width:3,borderRadius:3,marginVertical:12},eventCard:{flex:1,alignSelf:"center",borderRadius:12,paddingHorizontal:12,paddingVertical:10},eventName:{fontSize:11,fontWeight:"700",color:C.ink},eventMeta:{fontSize:9,color:C.muted,marginTop:4},
 taskRow:{minHeight:59,flexDirection:"row",alignItems:"center",gap:11,borderBottomWidth:1,borderBottomColor:"#F0F2EF"},taskText:{fontSize:12,fontWeight:"600",color:C.ink},taskDone:{textDecorationLine:"line-through",color:"#9AA49B"},taskTime:{fontSize:9,color:C.muted,marginTop:3},nextAlarmCard:{backgroundColor:C.green,borderRadius:17,padding:14,flexDirection:"row",alignItems:"center",gap:12,marginBottom:16},nextAlarmIcon:{width:39,height:39,borderRadius:13,backgroundColor:"#D0F89A",alignItems:"center",justifyContent:"center"},nextAlarmCaption:{fontSize:8,fontWeight:"800",letterSpacing:1,color:"#536C43"},nextAlarmTitle:{fontSize:12,fontWeight:"800",color:C.dark,marginTop:4},pill:{paddingHorizontal:11,paddingVertical:7,borderRadius:18,backgroundColor:"#F0F2EF"},pillActive:{backgroundColor:C.dark},
-dateCard:{backgroundColor:C.surface,borderRadius:20,padding:17,flexDirection:"row",alignItems:"center",gap:14,borderWidth:1,borderColor:C.line,marginBottom:20},dateDay:{fontSize:38,fontWeight:"800",letterSpacing:-2,color:C.purple},dateMonth:{fontSize:14,fontWeight:"800",color:C.ink},dateWeek:{fontSize:10,color:C.muted,marginTop:4},plannerRow:{flexDirection:"row",alignItems:"center",gap:12,minHeight:66},plannerTime:{width:42,fontSize:10,fontWeight:"700",color:C.muted},plannerEvent:{flex:1,padding:12,borderRadius:12},tipCard:{backgroundColor:C.surface,borderWidth:1,borderColor:C.line,borderRadius:17,padding:15,flexDirection:"row",alignItems:"flex-start",gap:11,marginBottom:16},tipTitle:{fontSize:11,fontWeight:"800",color:C.ink},tipText:{fontSize:10,color:C.muted,lineHeight:15,marginTop:4},
+dateCard:{backgroundColor:C.surface,borderRadius:20,padding:17,flexDirection:"row",alignItems:"center",gap:12,borderWidth:1,borderColor:C.line,marginBottom:20},dateAdjust:{width:30,height:34,borderRadius:10,backgroundColor:"#F0F2EF",alignItems:"center",justifyContent:"center"},dateAdjustText:{fontSize:22,color:C.ink,fontWeight:"600"},dateDay:{fontSize:38,fontWeight:"800",letterSpacing:-2,color:C.purple},dateMonth:{fontSize:14,fontWeight:"800",color:C.ink},dateWeek:{fontSize:10,color:C.muted,marginTop:4},plannerRow:{flexDirection:"row",alignItems:"center",gap:10,minHeight:66},plannerTime:{width:42,fontSize:10,fontWeight:"700",color:C.muted},plannerEvent:{flex:1,padding:12,borderRadius:12},tipCard:{backgroundColor:C.surface,borderWidth:1,borderColor:C.line,borderRadius:17,padding:15,flexDirection:"row",alignItems:"flex-start",gap:11,marginBottom:16},tipTitle:{fontSize:11,fontWeight:"800",color:C.ink},tipText:{fontSize:10,color:C.muted,lineHeight:15,marginTop:4},
 taskSummary:{backgroundColor:C.dark,borderRadius:19,padding:17,flexDirection:"row",alignItems:"center",gap:17,marginBottom:22},taskSummaryNum:{fontSize:24,fontWeight:"800",color:C.green},taskSummaryLabel:{fontSize:9,color:"#B6C2B8",marginTop:3},summaryDivider:{height:35,width:1,backgroundColor:"#3B4940"},summaryProgress:{height:5,flex:1,backgroundColor:"#3B4940",borderRadius:6,overflow:"hidden"},summaryProgressFill:{height:5,backgroundColor:C.green},emptyText:{fontSize:11,color:C.muted,paddingVertical:20,textAlign:"center"},addTaskButton:{height:49,borderRadius:15,backgroundColor:C.green,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8,marginTop:-5},
 addTaskText:{fontSize:12,fontWeight:"800",color:C.dark},alarmHero:{backgroundColor:C.dark,borderRadius:22,padding:20,alignItems:"flex-start",marginBottom:22},alarmHeroIcon:{width:49,height:49,borderRadius:16,backgroundColor:"#2C3B31",alignItems:"center",justifyContent:"center"},alarmHeroTitle:{fontSize:22,fontWeight:"800",letterSpacing:-.7,color:"#F7FAF5",marginTop:16},alarmHeroText:{fontSize:11,color:"#B6C2B8",marginTop:5,marginBottom:17},createAlarmButton:{backgroundColor:C.green,borderRadius:12,paddingHorizontal:14,paddingVertical:11,flexDirection:"row",alignItems:"center",gap:7},createAlarmText:{fontSize:11,fontWeight:"800",color:C.dark},alarmRow:{flexDirection:"row",alignItems:"center",gap:12,minHeight:72,borderBottomWidth:1,borderBottomColor:"#F0F2EF"},alarmIcon:{width:39,height:39,borderRadius:13,backgroundColor:C.softGreen,alignItems:"center",justifyContent:"center"},alarmTime:{fontSize:21,fontWeight:"800",letterSpacing:-.5,color:C.ink},alarmLabel:{fontSize:9,color:C.muted,marginTop:3},switch:{width:42,height:25,borderRadius:20,backgroundColor:"#E8ECE8",justifyContent:"center",padding:3},switchOn:{backgroundColor:C.greenDark},switchKnob:{width:19,height:19,borderRadius:10,backgroundColor:"#FFFFFF"},switchKnobOn:{alignSelf:"flex-end",backgroundColor:C.green},noteCard:{flexDirection:"row",alignItems:"flex-start",gap:10,backgroundColor:C.lavender,padding:14,borderRadius:14},noteText:{flex:1,fontSize:10,color:"#625D86",lineHeight:15},
 focusCard:{backgroundColor:C.dark,borderRadius:25,padding:22,alignItems:"center",marginBottom:17},focusLabel:{flexDirection:"row",alignItems:"center",gap:8,alignSelf:"flex-start"},focusLabelText:{fontSize:9,fontWeight:"800",letterSpacing:1.2,color:"#AAB7AD"},timerCircle:{width:220,height:220,borderRadius:110,borderWidth:7,borderColor:"#39493D",alignItems:"center",justifyContent:"center",marginTop:23,marginBottom:19},timerValue:{fontSize:53,fontWeight:"800",letterSpacing:-2,color:"#F7FAF5"},timerCaption:{fontSize:8,fontWeight:"800",letterSpacing:2,color:"#AAB7AD",marginTop:2},focusHeadline:{fontSize:20,fontWeight:"800",color:"#F7FAF5"},focusSub:{fontSize:10,color:"#B4C0B6",marginTop:6},durationRow:{flexDirection:"row",gap:8,marginTop:20,marginBottom:17},durationChip:{paddingHorizontal:13,paddingVertical:9,borderRadius:20,backgroundColor:"#2A392F"},durationChipActive:{backgroundColor:C.green},durationText:{fontSize:10,fontWeight:"700",color:"#CAD3CB"},durationTextActive:{color:C.dark},focusStart:{height:48,alignSelf:"stretch",borderRadius:14,backgroundColor:C.green,alignItems:"center",justifyContent:"center"},focusStartText:{fontSize:12,fontWeight:"800",color:C.dark},resetButton:{flexDirection:"row",alignItems:"center",gap:6,marginTop:15},resetText:{fontSize:10,color:"#AAB6AE"},
 bottomNav:{height:70,backgroundColor:C.surface,borderTopWidth:1,borderTopColor:C.line,flexDirection:"row",justifyContent:"space-around",alignItems:"center",paddingHorizontal:5,paddingBottom:Platform.OS==="android"?5:0},navItem:{flex:1,alignItems:"center",justifyContent:"center",gap:3},navIconWrap:{width:38,height:30,borderRadius:11,alignItems:"center",justifyContent:"center"},navIconActive:{backgroundColor:"#EAF5DE"},navLabel:{fontSize:8,fontWeight:"600",color:"#9AA49B"},navLabelActive:{color:C.ink,fontWeight:"800"},
-modalBackdrop:{flex:1,justifyContent:"flex-end",backgroundColor:"rgba(15,25,19,0.42)"},modalSheet:{backgroundColor:C.surface,borderTopLeftRadius:25,borderTopRightRadius:25,paddingHorizontal:22,paddingTop:12,paddingBottom:Platform.OS==="android"?30:40},modalHandle:{width:38,height:4,borderRadius:3,backgroundColor:"#D9DFD9",alignSelf:"center",marginBottom:20},modalHeading:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:22},modalTitle:{fontSize:20,fontWeight:"800",color:C.ink},inputLabel:{fontSize:9,fontWeight:"800",letterSpacing:1.1,color:C.muted,marginBottom:8},textInput:{height:51,borderRadius:13,borderWidth:1,borderColor:C.line,backgroundColor:"#FAFBF9",paddingHorizontal:14,fontSize:13,color:C.ink},timeInput:{fontSize:22,fontWeight:"800",letterSpacing:1},helperText:{fontSize:10,color:C.muted,lineHeight:15,marginTop:10},modalPrimary:{height:50,borderRadius:14,backgroundColor:C.green,alignItems:"center",justifyContent:"center",marginTop:22},modalPrimaryText:{fontSize:12,fontWeight:"800",color:C.dark},
+modalBackdrop:{flex:1,justifyContent:"flex-end",backgroundColor:"rgba(15,25,19,0.42)"},modalSheet:{backgroundColor:C.surface,borderTopLeftRadius:25,borderTopRightRadius:25,paddingHorizontal:22,paddingTop:12,paddingBottom:Platform.OS==="android"?30:40},modalHandle:{width:38,height:4,borderRadius:3,backgroundColor:"#D9DFD9",alignSelf:"center",marginBottom:20},modalHeading:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:22},modalTitle:{fontSize:20,fontWeight:"800",color:C.ink},inputLabel:{fontSize:9,fontWeight:"800",letterSpacing:1.1,color:C.muted,marginBottom:8},textInput:{height:51,borderRadius:13,borderWidth:1,borderColor:C.line,backgroundColor:"#FAFBF9",paddingHorizontal:14,fontSize:13,color:C.ink},timeInput:{fontSize:22,fontWeight:"800",letterSpacing:1},helperText:{fontSize:10,color:C.muted,lineHeight:15,marginTop:10},modalScroll:{flexGrow:1,justifyContent:"flex-end"},eventTimeFields:{flexDirection:"row",gap:10,marginTop:16},categoryRow:{flexDirection:"row",flexWrap:"wrap",gap:7},categoryChip:{paddingHorizontal:11,paddingVertical:9,borderRadius:18,backgroundColor:"#F0F2EF"},categoryChipActive:{backgroundColor:C.dark},categoryChipText:{fontSize:10,fontWeight:"700",color:C.muted},categoryChipTextActive:{color:C.green},deleteEventButton:{height:43,alignItems:"center",justifyContent:"center",marginTop:8},deleteEventText:{fontSize:11,fontWeight:"800",color:"#C05D52"},modalPrimary:{height:50,borderRadius:14,backgroundColor:C.green,alignItems:"center",justifyContent:"center",marginTop:22},modalPrimaryText:{fontSize:12,fontWeight:"800",color:C.dark},
 });
