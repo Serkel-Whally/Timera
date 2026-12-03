@@ -394,7 +394,7 @@ export default function HomeScreen() {
         <View style={styles.heroFooter}><Text style={styles.heroFootText}>Stay focused. You've got this.</Text><View style={styles.heroBadge}><Flame size={13} color={C.green} /><Text style={styles.heroBadgeText}>IN YOUR FLOW</Text></View></View>
       </View>
       <View style={styles.metricGrid}>
-        <View style={styles.metricCard}><View style={[styles.metricIcon,{backgroundColor:C.lavender}]}><Clock3 size={18} color={C.purple}/></View><Text style={styles.metricValue}>3h 20m</Text><Text style={styles.metricLabel}>Focused today</Text></View>
+        <View style={styles.metricCard}><View style={[styles.metricIcon,{backgroundColor:C.lavender}]}><Clock3 size={18} color={C.purple}/></View><Text style={styles.metricValue}>{todaysEvents.length}</Text><Text style={styles.metricLabel}>Events today</Text></View>
         <View style={styles.metricCard}><View style={[styles.metricIcon,{backgroundColor:C.softGreen}]}><Target size={18} color="#5E8748"/></View><Text style={styles.metricValue}>{tasks.length-completed}</Text><Text style={styles.metricLabel}>Tasks remaining</Text></View>
       </View>
       <SectionTitle title="Your schedule" action="Open planner" onPress={() => selectTab("Planner")} />
