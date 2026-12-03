@@ -29,10 +29,7 @@ const initialTasks: Task[] = [
   { id: "3", title: "Read for 30 minutes", done: false, time: "18:00" },
 ];
 
-const initialAlarms: Alarm[] = [
-  { id: "a1", label: "Morning routine", time: "06:30", days: "Mon – Fri", enabled: true },
-  { id: "a2", label: "Study reminder", time: "19:00", days: "Every day", enabled: true },
-];
+const initialAlarms: Alarm[] = [];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const todayLabel = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
