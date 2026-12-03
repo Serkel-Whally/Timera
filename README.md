@@ -11,6 +11,8 @@ Timera brings daily planning, alarms, tasks, routines and focus into one calm, c
 - Today dashboard with daily progress and schedule overview
 - Editable planner events with date, start/end time and category, including create, edit and delete
 - Today dashboard schedule populated from events saved for the current local date
+- Daily habit tracker with one-tap completion, per-day completion history and local persistence
+- Weekly routines with time, selected weekdays, enable/disable controls and local persistence
 - Tasks with local persistence, including safe startup hydration before writes
 - Android local notification alarms with one-time and weekly repeat-day scheduling
 - Focus timer
@@ -45,9 +47,10 @@ This is an early app foundation, not a production alarm-clock release. The plann
 Before release, the next engineering milestones are:
 
 1. Add recurring events, event templates and conflict-resolution suggestions.
-2. Implement snooze, alarm dismissal and reliable rescheduling, then validate weekly schedules across device reboot and Android versions.
-3. Add onboarding, settings, accessibility preferences and data export/backup.
-4. Validate the app on physical Android devices and generate signed preview/release builds.
+2. Add routine notifications and habit streaks, weekly summaries and progress insights.
+3. Implement snooze, alarm dismissal and reliable rescheduling, then validate weekly schedules across device reboot and Android versions.
+4. Add onboarding, settings, accessibility preferences and data export/backup.
+5. Validate the app on physical Android devices and generate signed preview/release builds.
 
 ## Alarm reliability
 
