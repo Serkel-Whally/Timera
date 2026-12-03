@@ -177,7 +177,7 @@ export default function HomeScreen() {
     }
     const previous = events.find((event) => event.id === editingEventId);
     let notificationId: string | undefined;
-    if (previous?.notificationId) await Notifications.cancelScheduledNotificationAsync(previous.notificationId).catch(() => undefined);
+    try {
     if (eventReminder > 0) {
       const permission = await Notifications.requestPermissionsAsync();
       if (!permission.granted) {
@@ -197,6 +197,11 @@ export default function HomeScreen() {
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: reminderAt, channelId: "timera-alarms" },
       });
     }
+    } catch {
+      Alert.alert("Reminder could not be scheduled", "Check notification permissions and try again.");
+      return;
+    }
+    if (previous?.notificationId) await Notifications.cancelScheduledNotificationAsync(previous.notificationId).catch(() => undefined);
     const nextEvent: PlannerEvent = { id: editingEventId || Date.now().toString(), title, date: eventDate, start: eventStart, end: eventEnd, category: eventCategory, reminderMinutes: eventReminder, notificationId };
     setEvents((old) => editingEventId ? old.map((event) => event.id === editingEventId ? nextEvent : event) : [...old, nextEvent]);
     setPlannerDate(eventDate);
