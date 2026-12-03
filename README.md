@@ -40,11 +40,11 @@ eas build --platform android --profile preview
 
 ## Known limitations and next milestones
 
-This is an early app foundation, not a production alarm-clock release. The planner currently provides day-by-day navigation and saved event management, but does not yet include month/week grid views, event reminders, recurrence or conflict detection. Alarms support one-time scheduling and weekly repeats on selected weekdays using Android local notifications. Snooze, alarm dismissal/full-screen ringing, custom alarm tones, boot-time rescheduling and a dedicated settings screen are not implemented yet.
+This is an early app foundation, not a production alarm-clock release. The planner includes week and month views, day-by-day navigation, locally saved event management, one-time event reminders and overlap detection. Event recurrence and conflict resolution suggestions are not implemented. Alarms support one-time scheduling and weekly repeats on selected weekdays using Android local notifications. Snooze, alarm dismissal/full-screen ringing, custom alarm tones, boot-time rescheduling and a dedicated settings screen are not implemented yet.
 
 Before release, the next engineering milestones are:
 
-1. Add month/week calendar navigation, reminders for events and conflict detection.
+1. Add recurring events, event templates and conflict-resolution suggestions.
 2. Implement snooze, alarm dismissal and reliable rescheduling, then validate weekly schedules across device reboot and Android versions.
 3. Add onboarding, settings, accessibility preferences and data export/backup.
 4. Validate the app on physical Android devices and generate signed preview/release builds.
