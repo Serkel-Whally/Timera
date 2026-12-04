@@ -4,7 +4,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,7 +31,9 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EventNote
+import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Repeat
@@ -32,6 +45,8 @@ import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -297,10 +312,11 @@ private fun HomeScreen(
                     Text("Make today count.", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Ink, letterSpacing = (-0.7).sp)
                     Text("A little progress goes a long way.", color = Muted, fontSize = 13.sp)
                 }
-                Box(
-                    modifier = Modifier.size(44.dp).clip(CircleShape).background(PaleIndigo),
-                    contentAlignment = Alignment.Center
-                ) { Text("T", color = Indigo, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp) }
+                Image(
+                    painter = painterResource(R.drawable.timera_hero),
+                    contentDescription = "Timera time and focus illustration",
+                    modifier = Modifier.size(88.dp)
+                )
             }
         }
         item {
@@ -310,10 +326,21 @@ private fun HomeScreen(
                         Column(Modifier.weight(1f)) {
                             Text("TIME TRACKER", color = Color.White.copy(alpha = .72f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                             Spacer(Modifier.height(5.dp))
-                            Text(formatDuration(trackedSeconds), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
+                            AnimatedContent(targetState = formatDuration(trackedSeconds), label = "tracked-time") { value ->
+                                Text(value, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
+                            }
                         }
-                        Box(Modifier.size(48.dp).clip(CircleShape).background(Color.White.copy(alpha = .14f)), Alignment.Center) {
-                            Icon(Icons.Outlined.Schedule, null, tint = Color.White, modifier = Modifier.size(25.dp))
+                        val pulse by rememberInfiniteTransition(label = "tracker-pulse").animateFloat(
+                            initialValue = 1f,
+                            targetValue = 1.12f,
+                            animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse),
+                            label = "pulse-scale"
+                        )
+                        Box(Modifier.size(48.dp).graphicsLayer {
+                            scaleX = if (trackerRunning) pulse else 1f
+                            scaleY = if (trackerRunning) pulse else 1f
+                        }.clip(CircleShape).background(Color.White.copy(alpha = .14f)), Alignment.Center) {
+                            Icon(Icons.Outlined.Schedule, "Time tracker", tint = Color.White, modifier = Modifier.size(25.dp))
                         }
                     }
                     Text(
@@ -340,13 +367,19 @@ private fun HomeScreen(
         item {
             SectionHeading("Your tasks", "View planner", onPlanner = onOpenPlanner)
             Spacer(Modifier.height(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                tasks.take(3).forEach { task ->
-                    TaskRow(
-                        task = task,
-                        selected = selectedTaskId == task.id,
-                        onClick = { onSelectTask(task.id) }
-                    )
+            AnimatedVisibility(
+                visible = tasks.isNotEmpty(),
+                enter = fadeIn(tween(220)) + expandVertically(tween(260)),
+                exit = fadeOut(tween(160)) + shrinkVertically(tween(200))
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    tasks.take(3).forEach { task ->
+                        TaskRow(
+                            task = task,
+                            selected = selectedTaskId == task.id,
+                            onClick = { onSelectTask(task.id) }
+                        )
+                    }
                 }
             }
         }
@@ -364,7 +397,7 @@ private fun HomeScreen(
                                 Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(listOf(PaleSky, PaleMint, PaleIndigo)[index]),
                                 Alignment.Center
                             ) {
-                                Icon(listOf(Icons.Outlined.TrackChanges, Icons.Outlined.Repeat, Icons.Outlined.EventNote)[index], null, tint = listOf(Color(0xFF0284C7), Color(0xFF059669), Indigo)[index], modifier = Modifier.size(18.dp))
+                                Icon(listOf(Icons.Outlined.MenuBook, Icons.Outlined.FitnessCenter, Icons.Outlined.EventNote)[index], null, tint = listOf(Color(0xFF0284C7), Color(0xFF059669), Indigo)[index], modifier = Modifier.size(18.dp))
                             }
                             Spacer(Modifier.width(12.dp))
                             Text(habit, modifier = Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Ink)
@@ -372,7 +405,9 @@ private fun HomeScreen(
                                 Modifier.size(25.dp).clip(CircleShape).background(if (habit in completedHabits) Mint else Canvas),
                                 Alignment.Center
                             ) {
-                                if (habit in completedHabits) Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                AnimatedContent(targetState = habit in completedHabits, label = "habit-check") { checked ->
+                                    if (checked) Icon(Icons.Outlined.Check, "Completed", tint = Color.White, modifier = Modifier.size(16.dp))
+                                }
                             }
                         }
                         if (index != 2) HorizontalDivider(color = Line)
@@ -439,7 +474,7 @@ private fun PlannerScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(tasks, key = { it.id }) { task ->
-                Surface(color = Color.White, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable { onToggleTask(task.id) }) {
+                Surface(color = Color.White, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().animateContentSize(tween(220)).clickable { onToggleTask(task.id) }) {
                     Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(24.dp).clip(CircleShape).background(if (task.done) Mint else Canvas), Alignment.Center) {
                             if (task.done) Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -496,7 +531,9 @@ private fun FocusScreen(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (running) "STAY IN FLOW" else "READY WHEN YOU ARE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Spacer(Modifier.height(9.dp))
-                Text(formatClock(seconds), color = Ink, fontSize = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-2).sp)
+                AnimatedContent(targetState = formatClock(seconds), label = "focus-clock") { time ->
+                    Text(time, color = Ink, fontSize = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-2).sp)
+                }
                 Text("FOCUS SESSION", color = Indigo, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             }
         }
