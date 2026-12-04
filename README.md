@@ -1,68 +1,64 @@
-# Timera
+# Timera — Native Android
 
-Timera is a native-first Android time management app built with Expo and React Native.
+Timera is a calm, thoughtfully designed time-tracking and productivity app. This repository is a **native Android Studio project**, built with Kotlin and Jetpack Compose. It is not an Expo, React Native, Flutter, or web application.
 
-## Product direction
+## Product promise
 
-Timera brings daily planning, alarms, tasks, routines and focus into one calm, coherent mobile experience.
+**See your time. Understand your habits. Take control of your day.**
 
-## Current foundation
+Timera brings task time tracking, focus sessions, daily planning, habit check-ins, and productivity insights into one simple experience.
 
-- Today dashboard with daily progress and schedule overview
-- Editable planner events with date, start/end time and category, including create, edit and delete
-- Today dashboard schedule populated from events saved for the current local date
-- Daily habit tracker with one-tap completion, per-day completion history and local persistence
-- Weekly routines with time, selected weekdays, enable/disable controls and local persistence
-- Seven-day habit consistency chart with current streak calculations and best active streak summary
-- Tasks with local persistence, including safe startup hydration before writes
-- Android local notification alarms with one-time and weekly repeat-day scheduling
-- Focus timer with locally persisted completed-session history and daily/weekly focus-minute summaries
-- Weekly routine reminders scheduled as Android local notifications, with enable/disable and cancellation controls
-- Bottom navigation and reusable visual components
+## Design direction
 
-## Run locally
+- **Personality:** calm, smart, clean, motivating and human.
+- **Primary:** Deep Indigo `#4F46E5`
+- **Secondary:** Soft Sky Blue `#38BDF8`
+- **Success:** Mint Green `#34D399`
+- **Background:** Warm White `#F8FAFC`
+- **Text:** Dark Slate `#1E293B`
+- **Principles:** clear hierarchy, generous spacing, progressive disclosure, consistent components, readable contrast, meaningful feedback, and accessible touch targets.
+
+## Current app foundation
+
+- Native Android application using Kotlin and Jetpack Compose.
+- Today dashboard with a time tracker, task selection, habit check-ins, and a focus shortcut.
+- Start/pause time tracking with local persistence of tracked seconds.
+- Create tasks, choose categories, and mark tasks complete; task list is stored locally.
+- 25-minute focus timer, pause/reset controls, and a 5-minute break.
+- Productivity overview with tracked time, focus sessions, task completion, and a weekly visual.
+- Four-tab bottom navigation: Today, Planner, Focus, Insights.
+
+## Open in Android Studio
+
+1. Clone this repository.
+2. In Android Studio, choose **Open** and select the repository folder.
+3. Use JDK 17 when prompted.
+4. Allow Gradle sync to complete.
+5. Select an Android emulator or connected Android device.
+6. Press **Run**.
+
+The project uses Android Gradle Plugin 8.7.3, Kotlin 2.0.21, compile SDK 35, and a minimum Android API level of 26.
+
+## Build from a terminal
+
+With Android SDK and JDK 17 configured:
 
 ```bash
-npm install
-npx expo start
+gradle :app:assembleDebug
 ```
 
-To run on an Android device or emulator:
+The APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
 
-```bash
-npx expo start --android
-```
+## Next milestones
 
-## Android build
+1. Add a dedicated time-entry model with start/end timestamps, task associations, and editable history.
+2. Add a proper daily/weekly planner with time blocks and calendar navigation.
+3. Add habit creation, schedules, streaks, and historical completion records.
+4. Improve focus reliability across backgrounding and process death; add configurable focus/break durations.
+5. Add reminders and notification channels with Android 13+ permission handling.
+6. Add richer reports, data export/backup, onboarding, and accessibility settings.
+7. Add automated unit/UI tests and validate on real Android devices.
 
-Install EAS CLI, configure an Expo project, then run:
+## Privacy
 
-```bash
-eas build:configure
-eas build --platform android --profile preview
-```
-
-## Known limitations and next milestones
-
-This is an early app foundation, not a production alarm-clock release. The planner includes week and month views, day-by-day navigation, locally saved event management, one-time event reminders and overlap detection. Event recurrence and conflict resolution suggestions are not implemented. Alarms support one-time scheduling and weekly repeats on selected weekdays using Android local notifications. Snooze, alarm dismissal/full-screen ringing, custom alarm tones, boot-time rescheduling and a dedicated settings screen are not implemented yet.
-
-Before release, the next engineering milestones are:
-
-1. Add recurring events, event templates and conflict-resolution suggestions.
-2. Add deeper focus analytics, session reliability when the app is backgrounded, and richer habit reports.
-3. Implement snooze, alarm dismissal and reliable rescheduling, then validate weekly schedules across device reboot and Android versions.
-4. Add onboarding, settings, accessibility preferences and data export/backup.
-5. Validate the app on physical Android devices and generate signed preview/release builds.
-
-## Alarm reliability
-
-Alarms are scheduled as Android local notifications using Expo Notifications. Android 12+ exact-alarm access, notification permission, battery optimization and vendor-specific background restrictions affect delivery guarantees. Before production release, validate exact-alarm behavior on physical Android devices and consider a native exact-alarm implementation if guaranteed clock-time ringing is a core requirement.
-
-## Design principles
-
-- Clear hierarchy: the current day and next action are always easy to find.
-- Progressive disclosure: advanced controls stay out of the way until needed.
-- Consistency: shared spacing, type scale, surfaces, iconography and interaction patterns.
-- Low cognitive load: short labels, focused screens and meaningful defaults.
-- Feedback: task completion, alarm state and focus progress are immediately visible.
-- Accessibility: touch targets, readable contrast and clear status indicators.
+The current foundation stores task data and lightweight counters locally on the device. It does not require an account or send productivity data to a server.
