@@ -1,4 +1,4 @@
-package com.keks.timera
+package com.keks.timera.data.model
 
 data class TimeraTask(
     val id: Long,
