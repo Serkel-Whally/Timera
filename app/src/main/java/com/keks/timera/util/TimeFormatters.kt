@@ -1,4 +1,4 @@
-package com.keks.timera
+package com.keks.timera.util
 
 import java.util.Locale
 
