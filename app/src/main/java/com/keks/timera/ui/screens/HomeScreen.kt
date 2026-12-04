@@ -1,4 +1,6 @@
 package com.keks.timera.ui.screens
+
+import com.keks.timera.R
 import com.keks.timera.data.model.TimeraTask
 import com.keks.timera.ui.components.SectionHeading
 import com.keks.timera.ui.components.TaskRow
