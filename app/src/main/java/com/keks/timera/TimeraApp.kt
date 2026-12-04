@@ -102,8 +102,11 @@ fun TimeraApp() {
 
     var selectedTab by remember { mutableStateOf(Tab.HOME) }
     var selectedTaskId by remember { mutableLongStateOf(tasks.firstOrNull { !it.done }?.id ?: 2L) }
-    var trackerRunning by remember { mutableStateOf(false) }
-    var trackedSeconds by remember { mutableIntStateOf(prefs.getInt("tracked_seconds", 0)) }
+    var trackerStartedAtMillis by remember { mutableLongStateOf(prefs.getLong("tracker_started_at", 0L)) }
+    var trackerRunning by remember { mutableStateOf(prefs.getBoolean("tracker_running", false) && trackerStartedAtMillis > 0L) }
+    var accumulatedTrackedSeconds by remember { mutableIntStateOf(prefs.getInt("tracked_seconds", 0)) }
+    var trackerNowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val trackedSeconds = accumulatedTrackedSeconds + if (trackerRunning) ((trackerNowMillis - trackerStartedAtMillis) / 1000L).toInt().coerceAtLeast(0) else 0
     var focusSeconds by remember { mutableIntStateOf(25 * 60) }
     var focusRunning by remember { mutableStateOf(false) }
     var focusCompleted by remember { mutableIntStateOf(prefs.getInt("focus_completed", 0)) }
@@ -115,8 +118,7 @@ fun TimeraApp() {
     LaunchedEffect(trackerRunning) {
         while (trackerRunning) {
             delay(1000)
-            trackedSeconds += 1
-            if (trackedSeconds % 5 == 0) prefs.edit().putInt("tracked_seconds", trackedSeconds).apply()
+            trackerNowMillis = System.currentTimeMillis()
         }
     }
     LaunchedEffect(focusRunning) {
@@ -183,7 +185,23 @@ fun TimeraApp() {
                     Tab.HOME -> HomeScreen(
                         tasks, trackedSeconds, trackerRunning, selectedTaskId,
                         onSelectTask = { selectedTaskId = it },
-                        onToggleTracker = { trackerRunning = !trackerRunning },
+                        onToggleTracker = {
+                            if (trackerRunning) {
+                                val now = System.currentTimeMillis()
+                                accumulatedTrackedSeconds += ((now - trackerStartedAtMillis) / 1000L).toInt().coerceAtLeast(0)
+                                trackerStartedAtMillis = 0L
+                                trackerRunning = false
+                                trackerNowMillis = now
+                                prefs.edit().putInt("tracked_seconds", accumulatedTrackedSeconds)
+                                    .putBoolean("tracker_running", false).remove("tracker_started_at").apply()
+                            } else {
+                                val now = System.currentTimeMillis()
+                                trackerStartedAtMillis = now
+                                trackerNowMillis = now
+                                trackerRunning = true
+                                prefs.edit().putLong("tracker_started_at", now).putBoolean("tracker_running", true).apply()
+                            }
+                        },
                         onOpenFocus = { selectedTab = Tab.FOCUS },
                         completedHabits = completedHabits,
                         onToggleHabit = { habit ->
