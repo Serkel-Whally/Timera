@@ -696,6 +696,34 @@ private fun InsightsScreen(
             }
         }
         item {
+            val taskTotals = timeEntries.groupBy { it.taskId }
+                .map { (_, entries) -> entries.first().taskTitle to entries.sumOf { it.durationSeconds } }
+                .sortedByDescending { it.second }
+            if (taskTotals.isNotEmpty()) {
+                Text("Time by task", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        taskTotals.take(5).forEach { (title, seconds) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(formatDurationShort(seconds), color = Indigo, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { (seconds.toFloat() / taskTotals.first().second.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                                    color = Sky,
+                                    trackColor = PaleSky
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
             Text("Insights grow as you track your time. Keep using Timera to discover your patterns.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         }
     }
