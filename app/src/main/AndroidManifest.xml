@@ -2,6 +2,8 @@
     <application
         android:allowBackup="true"
         android:label="@string/app_name"
+        android:icon="@drawable/timera_launcher"
+        android:roundIcon="@drawable/timera_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Timera"
         android:usesCleartextTraffic="false">
