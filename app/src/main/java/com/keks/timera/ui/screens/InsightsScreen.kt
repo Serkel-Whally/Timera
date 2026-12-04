@@ -1,4 +1,7 @@
-package com.keks.timera
+package com.keks.timera.ui.screens
+import com.keks.timera.ui.components.MetricCard
+import com.keks.timera.ui.theme.*
+import com.keks.timera.util.formatDurationShort
 
 
 import androidx.compose.animation.AnimatedContent
