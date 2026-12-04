@@ -70,19 +70,21 @@ fun FocusScreen(
     seconds: Int,
     running: Boolean,
     completed: Int,
+    isBreak: Boolean,
     onToggle: () -> Unit,
     onReset: () -> Unit,
     onShortBreak: () -> Unit
 ) {
-    val progress by animateFloatAsState(targetValue = seconds / (25f * 60f), label = "focus-progress")
+    val timerDuration = if (isBreak) 5f * 60f else 25f * 60f
+    val progress by animateFloatAsState(targetValue = (seconds / timerDuration).coerceIn(0f, 1f), label = "focus-progress")
     Column(
         Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text("FOCUS ON WHAT MATTERS", color = Indigo, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         Spacer(Modifier.height(7.dp))
-        Text("Focus mode", color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("One thing at a time. You've got this.", color = Muted, fontSize = 13.sp)
+        Text(if (isBreak) "Take a breather" else "Focus mode", color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text(if (isBreak) "Step away for a moment. You've earned it." else "One thing at a time. You've got this.", color = Muted, fontSize = 13.sp)
         Spacer(Modifier.height(38.dp))
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(260.dp)) {
             CircularProgressIndicator(
@@ -94,12 +96,12 @@ fun FocusScreen(
                 strokeCap = StrokeCap.Round
             )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (running) "STAY IN FLOW" else "READY WHEN YOU ARE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(if (isBreak) "REST AND RESET" else if (running) "STAY IN FLOW" else "READY WHEN YOU ARE", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Spacer(Modifier.height(9.dp))
                 AnimatedContent(targetState = formatClock(seconds), label = "focus-clock") { time ->
                     Text(time, color = Ink, fontSize = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-2).sp)
                 }
-                Text("FOCUS SESSION", color = Indigo, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text(if (isBreak) "SHORT BREAK" else "FOCUS SESSION", color = if (isBreak) Color(0xFF059669) else Indigo, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             }
         }
         Spacer(Modifier.height(34.dp))
@@ -111,7 +113,7 @@ fun FocusScreen(
         ) {
             Icon(if (running) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, null)
             Spacer(Modifier.width(8.dp))
-            Text(if (running) "Pause session" else "Start focusing", fontWeight = FontWeight.Bold)
+            Text(if (running) "Pause timer" else if (isBreak) "Start break" else "Start focusing", fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
