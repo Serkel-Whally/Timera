@@ -1,4 +1,8 @@
 package com.keks.timera
+import com.keks.timera.data.model.Tab
+import com.keks.timera.data.model.TimeraTask
+import com.keks.timera.ui.screens.*
+import com.keks.timera.ui.theme.*
 
 
 import androidx.compose.animation.AnimatedContent
