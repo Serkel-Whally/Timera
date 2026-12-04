@@ -24,7 +24,8 @@ Timera brings task time tracking, focus sessions, daily planning, habit check-in
 
 - Native Android application using Kotlin and Jetpack Compose.
 - Today dashboard with a time tracker, task selection, habit check-ins, and a focus shortcut.
-- Start/pause time tracking with local persistence of tracked seconds.
+- Start/pause time tracking with task-linked session records, persisted start timestamps, and automatic elapsed-time recovery after backgrounding or process recreation.
+- Saved session history with task, category, start time, duration, and a task-level time breakdown in Insights.
 - Create tasks, choose categories, and mark tasks complete; task list is stored locally.
 - 25-minute focus timer, pause/reset controls, and a 5-minute break.
 - Productivity overview with tracked time, focus sessions, task completion, and a weekly visual.
@@ -54,10 +55,10 @@ The APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Next milestones
 
-1. Add a dedicated time-entry model with start/end timestamps, task associations, and editable history.
+1. Add editing/deletion for saved time entries and daily/weekly date-aware totals.
 2. Add a proper daily/weekly planner with time blocks and calendar navigation.
 3. Add habit creation, schedules, streaks, and historical completion records.
-4. Improve focus reliability across backgrounding and process death; add configurable focus/break durations.
+4. Add a foreground tracking notification/service for visible ongoing tracking, plus configurable focus/break durations.
 5. Add reminders and notification channels with Android 13+ permission handling.
 6. Add richer reports, data export/backup, onboarding, and accessibility settings.
 7. Add automated unit/UI tests and validate on real Android devices.
