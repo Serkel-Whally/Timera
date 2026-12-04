@@ -384,6 +384,27 @@ private fun HomeScreen(
                 }
             }
         }
+        if (recentEntries.isNotEmpty()) {
+            item {
+                Text("Recent sessions", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Spacer(Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    recentEntries.forEach { entry ->
+                        Surface(color = Color.White, shape = RoundedCornerShape(15.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Schedule, null, tint = Indigo, modifier = Modifier.size(19.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.taskTitle, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("${entry.category} · ${formatEntryTime(entry.startedAt)}", color = Muted, fontSize = 10.sp)
+                                }
+                                Text(formatDurationShort(entry.durationSeconds), color = Indigo, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item {
             SectionHeading("Daily habits", "Build consistency")
             Spacer(Modifier.height(10.dp))
@@ -580,7 +601,13 @@ private fun FocusScreen(
 }
 
 @Composable
-private fun InsightsScreen(trackedSeconds: Int, focusCompleted: Int, completedTasks: Int, totalTasks: Int) {
+private fun InsightsScreen(
+    trackedSeconds: Int,
+    focusCompleted: Int,
+    completedTasks: Int,
+    totalTasks: Int,
+    timeEntries: List<TimeEntry>
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
@@ -635,6 +662,36 @@ private fun InsightsScreen(trackedSeconds: Int, focusCompleted: Int, completedTa
                         color = Mint,
                         trackColor = PaleMint
                     )
+                }
+            }
+        }
+        item {
+            Text("Recent time entries", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            if (timeEntries.isEmpty()) {
+                Surface(color = Color.White, shape = RoundedCornerShape(18.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Schedule, null, tint = Indigo)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Your saved sessions will appear here after you track a task.", color = Muted, fontSize = 12.sp)
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    timeEntries.takeLast(8).reversed().forEach { entry ->
+                        Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(PaleIndigo), Alignment.Center) {
+                                    Icon(Icons.Outlined.Timer, null, tint = Indigo, modifier = Modifier.size(18.dp))
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.taskTitle, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("${entry.category} · ${formatEntryTime(entry.startedAt)}", color = Muted, fontSize = 10.sp)
+                                }
+                                Text(formatDurationShort(entry.durationSeconds), color = Indigo, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -699,6 +756,9 @@ private fun formatDurationShort(seconds: Int): String {
     val minutes = (seconds % 3600) / 60
     return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 }
+
+private fun formatEntryTime(timestamp: Long): String =
+    SimpleDateFormat("EEE, h:mm a", Locale.getDefault()).format(Date(timestamp))
 
 private fun formatClock(seconds: Int): String =
     String.format(Locale.getDefault(), "%02d:%02d", seconds / 60, seconds % 60)
