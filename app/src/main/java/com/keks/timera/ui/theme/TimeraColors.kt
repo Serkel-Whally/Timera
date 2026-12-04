@@ -1,4 +1,4 @@
-package com.keks.timera
+package com.keks.timera.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
