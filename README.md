@@ -18,6 +18,7 @@ Timera brings daily planning, alarms, tasks, routines and focus into one calm, c
 - Android local notification alarms with one-time and weekly repeat-day scheduling
 - Focus timer with locally persisted completed-session history and daily/weekly focus-minute summaries
 - Weekly routine reminders scheduled as Android local notifications, with enable/disable and cancellation controls
+- Settings sheet with persisted Sunday/Monday week-start preference, Android notification-permission check, and confirmed local-data clearing
 - Bottom navigation and reusable visual components
 
 ## Run locally
@@ -44,14 +45,14 @@ eas build --platform android --profile preview
 
 ## Known limitations and next milestones
 
-This is an early app foundation, not a production alarm-clock release. The planner includes week and month views, day-by-day navigation, locally saved event management, one-time event reminders and overlap detection. Event recurrence and conflict resolution suggestions are not implemented. Alarms support one-time scheduling and weekly repeats on selected weekdays using Android local notifications. Snooze, alarm dismissal/full-screen ringing, custom alarm tones, boot-time rescheduling and a dedicated settings screen are not implemented yet.
+This is an early app foundation, not a production alarm-clock release. The planner includes week and month views, day-by-day navigation, locally saved event management, one-time event reminders and overlap detection. Event recurrence and conflict resolution suggestions are not implemented. Alarms support one-time scheduling and weekly repeats on selected weekdays using Android local notifications. Snooze, alarm dismissal/full-screen ringing, custom alarm tones, boot-time rescheduling and custom alarm tones, boot-time rescheduling and a dedicated full settings experience are not implemented yet. The current settings sheet supports week-start preference, notification permission access and clearing local app data.
 
 Before release, the next engineering milestones are:
 
 1. Add recurring events, event templates and conflict-resolution suggestions.
 2. Add deeper focus analytics, session reliability when the app is backgrounded, and richer habit reports.
 3. Implement snooze, alarm dismissal and reliable rescheduling, then validate weekly schedules across device reboot and Android versions.
-4. Add onboarding, settings, accessibility preferences and data export/backup.
+4. Expand settings with light/dark/system themes, accessibility preferences and data export/backup.
 5. Validate the app on physical Android devices and generate signed preview/release builds.
 
 ## Alarm reliability
