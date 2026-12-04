@@ -109,6 +109,7 @@ fun TimeraApp() {
     val trackedSeconds = accumulatedTrackedSeconds + if (trackerRunning) ((trackerNowMillis - trackerStartedAtMillis) / 1000L).toInt().coerceAtLeast(0) else 0
     var focusSeconds by remember { mutableIntStateOf(25 * 60) }
     var focusRunning by remember { mutableStateOf(false) }
+    var focusIsBreak by remember { mutableStateOf(false) }
     var focusCompleted by remember { mutableIntStateOf(prefs.getInt("focus_completed", 0)) }
     var showAddTask by remember { mutableStateOf(false) }
     var newTaskTitle by remember { mutableStateOf("") }
@@ -127,8 +128,10 @@ fun TimeraApp() {
             focusSeconds -= 1
             if (focusSeconds == 0) {
                 focusRunning = false
-                focusCompleted += 1
-                prefs.edit().putInt("focus_completed", focusCompleted).apply()
+                if (!focusIsBreak) {
+                    focusCompleted += 1
+                    prefs.edit().putInt("focus_completed", focusCompleted).apply()
+                }
             }
         }
     }
@@ -220,10 +223,17 @@ fun TimeraApp() {
                         onAddTask = { showAddTask = true }
                     )
                     Tab.FOCUS -> FocusScreen(
-                        focusSeconds, focusRunning, focusCompleted,
-                        onToggle = { focusRunning = !focusRunning },
-                        onReset = { focusRunning = false; focusSeconds = 25 * 60 },
-                        onShortBreak = { focusRunning = false; focusSeconds = 5 * 60 }
+                        focusSeconds, focusRunning, focusCompleted, focusIsBreak,
+                        onToggle = {
+                            if (focusRunning) {
+                                focusRunning = false
+                            } else {
+                                if (focusSeconds <= 0) focusSeconds = if (focusIsBreak) 5 * 60 else 25 * 60
+                                focusRunning = true
+                            }
+                        },
+                        onReset = { focusRunning = false; focusIsBreak = false; focusSeconds = 25 * 60 },
+                        onShortBreak = { focusRunning = false; focusIsBreak = true; focusSeconds = 5 * 60 }
                     )
                     Tab.INSIGHTS -> InsightsScreen(trackedSeconds, focusCompleted, tasks.count { it.done }, tasks.size)
                 }
