@@ -20,7 +20,8 @@ class TimeFormattersTest {
     @Test
     fun formatDurationShortUsesReadableUnits() {
         assertEquals("0m", formatDurationShort(0))
-        assertEquals("12m", formatDurationShort(719))
+        assertEquals("11m", formatDurationShort(719))
+        assertEquals("12m", formatDurationShort(720))
         assertEquals("1h 5m", formatDurationShort(3900))
     }
 
