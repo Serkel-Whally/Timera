@@ -553,7 +553,7 @@ export default function HomeScreen() {
         </View></View>
       </Modal>
 
-      <Modal visible={habitModal} transparent animationType="slide" onRequestClose={()=>setHabitModal(false)>
+      <Modal visible={habitModal} transparent animationType="slide" onRequestClose={()=>setHabitModal(false)}>
         <KeyboardAvoidingView behavior={Platform.OS==="ios"?"padding":undefined} style={styles.modalBackdrop}><View style={styles.modalSheet}><View style={styles.modalHandle}/><View style={styles.modalHeading}><Text style={styles.modalTitle}>Add a daily habit</Text><Pressable onPress={()=>setHabitModal(false)}><X size={21} color={C.muted}/></Pressable></View><Text style={styles.inputLabel}>HABIT NAME</Text><TextInput value={habitName} onChangeText={setHabitName} placeholder="e.g. Read for 15 minutes" placeholderTextColor="#A3ADA5" style={styles.textInput} autoFocus/><Text style={styles.helperText}>Check it off each day. Your completion history is saved on this device.</Text><Pressable style={styles.modalPrimary} onPress={addHabit}><Text style={styles.modalPrimaryText}>Add habit</Text></Pressable></View></KeyboardAvoidingView>
       </Modal>
       <Modal visible={routineModal} transparent animationType="slide" onRequestClose={()=>setRoutineModal(false)}>
