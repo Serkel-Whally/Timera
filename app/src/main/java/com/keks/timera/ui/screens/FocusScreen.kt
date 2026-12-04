@@ -1,4 +1,6 @@
-package com.keks.timera
+package com.keks.timera.ui.screens
+import com.keks.timera.ui.theme.*
+import com.keks.timera.util.formatClock
 
 
 import androidx.compose.animation.AnimatedContent
