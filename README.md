@@ -17,6 +17,8 @@ Timera brings task time tracking, focus sessions, daily planning, habit check-in
 - **Background:** Warm White `#F8FAFC`
 - **Text:** Dark Slate `#1E293B`
 - **Principles:** clear hierarchy, generous spacing, progressive disclosure, consistent components, readable contrast, meaningful feedback, and accessible touch targets.
+- **Motion:** short crossfade/slide screen transitions, animated timer digits, a gentle active-tracking pulse, and expanding task/habit feedback. Motion is functional and restrained.
+- **Iconography and artwork:** Material Symbols/Compose extended icons chosen by meaning, plus original Timera vector artwork and a custom clock-check launcher mark.
 
 ## Current app foundation
 
@@ -27,6 +29,7 @@ Timera brings task time tracking, focus sessions, daily planning, habit check-in
 - 25-minute focus timer, pause/reset controls, and a 5-minute break.
 - Productivity overview with tracked time, focus sessions, task completion, and a weekly visual.
 - Four-tab bottom navigation: Today, Planner, Focus, Insights.
+- Animated Compose UI feedback and transitions, with original vector illustration and custom launcher icon assets.
 
 ## Open in Android Studio
 
