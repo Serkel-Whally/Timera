@@ -159,7 +159,7 @@ fun TimeraApp() {
         }
     }
     fun completeFocusSession() {
-        FocusNotificationScheduler.cancel(context)
+        FocusNotificationScheduler.cancelScheduled(context)
         if (!focusIsBreak) {
             focusCompleted += 1
             repository.putInt("focus_completed", focusCompleted)
