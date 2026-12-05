@@ -341,7 +341,7 @@ fun TimeraApp() {
                                         System.currentTimeMillis(),
                                         (tasks.maxOfOrNull { it.id } ?: 0L) + 1L
                                     )
-                                    nextRecurringTask(updated, nextId)?.let { nextTask ->
+                                    nextRecurringTask(updated, nextId, System.currentTimeMillis())?.let { nextTask ->
                                         tasks.add(nextTask)
                                         nextTask.reminderAtMillis?.let { reminder ->
                                             TaskReminderScheduler.schedule(context, nextTask.id, nextTask.title, reminder)
