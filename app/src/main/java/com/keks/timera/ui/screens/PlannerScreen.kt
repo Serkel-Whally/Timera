@@ -112,6 +112,13 @@ fun PlannerScreen(
                             Text(task.title, color = if (task.done) Muted else Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(3.dp))
                             Text(task.category, color = Muted, fontSize = 11.sp)
+                            task.dueAtMillis?.let { dueAt ->
+                                val dueLabel = java.text.SimpleDateFormat("EEE, d MMM · h:mm a", Locale.getDefault()).format(java.util.Date(dueAt))
+                                Text("Due $dueLabel", color = if (dueAt < System.currentTimeMillis() && !task.done) Color(0xFFDC6B55) else Indigo, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                            }
+                            if (task.reminderAtMillis != null) {
+                                Text("Reminder set", color = Muted, fontSize = 9.sp)
+                            }
                         }
                         Text(if (task.done) "DONE" else "TO DO", color = if (task.done) Color(0xFF059669) else Indigo, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
                     }
