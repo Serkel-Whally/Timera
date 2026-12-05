@@ -11,6 +11,7 @@ import com.keks.timera.util.recordFocusSession
 import com.keks.timera.util.focusSessionsForDate
 import com.keks.timera.util.focusTimerRemainingSeconds
 import com.keks.timera.util.isFocusTimerExpired
+import com.keks.timera.util.nextRecurringTask
 import com.keks.timera.notifications.FocusNotificationScheduler
 import com.keks.timera.notifications.TaskReminderScheduler
 
@@ -165,6 +166,7 @@ fun TimeraApp() {
     var newTaskCategory by remember { mutableStateOf("Work") }
     var newTaskDueAtMillis by remember { mutableStateOf<Long?>(null) }
     var newTaskReminderAtMillis by remember { mutableStateOf<Long?>(null) }
+    var newTaskRecurrence by remember { mutableStateOf("Never") }
 
     fun chooseTaskDateTime(onSelected: (Long) -> Unit) {
         val now = Calendar.getInstance()
@@ -333,8 +335,21 @@ fun TimeraApp() {
                             if (index >= 0) {
                                 val updated = tasks[index].copy(done = !tasks[index].done)
                                 tasks[index] = updated
-                                if (updated.done) TaskReminderScheduler.cancel(context, id)
-                                else updated.reminderAtMillis?.let { TaskReminderScheduler.schedule(context, id, updated.title, it) }
+                                if (updated.done) {
+                                    TaskReminderScheduler.cancel(context, id)
+                                    val nextId = maxOf(
+                                        System.currentTimeMillis(),
+                                        (tasks.maxOfOrNull { it.id } ?: 0L) + 1L
+                                    )
+                                    nextRecurringTask(updated, nextId)?.let { nextTask ->
+                                        tasks.add(nextTask)
+                                        nextTask.reminderAtMillis?.let { reminder ->
+                                            TaskReminderScheduler.schedule(context, nextTask.id, nextTask.title, reminder)
+                                        }
+                                    }
+                                } else {
+                                    updated.reminderAtMillis?.let { TaskReminderScheduler.schedule(context, id, updated.title, it) }
+                                }
                             }
                             saveTasks()
                         },
@@ -344,6 +359,7 @@ fun TimeraApp() {
                             newTaskCategory = "Work"
                             newTaskDueAtMillis = null
                             newTaskReminderAtMillis = null
+                            newTaskRecurrence = "Never"
                             showAddTask = true
                         },
                         onEditTask = { task ->
@@ -352,6 +368,7 @@ fun TimeraApp() {
                             newTaskCategory = task.category
                             newTaskDueAtMillis = task.dueAtMillis
                             newTaskReminderAtMillis = task.reminderAtMillis
+                            newTaskRecurrence = task.recurrence
                             showAddTask = true
                         },
                         onDeleteTask = { pendingDeleteTaskId = it }
@@ -448,6 +465,16 @@ fun TimeraApp() {
                         if (newTaskReminderAtMillis != null && newTaskReminderAtMillis!! <= System.currentTimeMillis()) {
                             Text("Choose a reminder time in the future.", color = Color(0xFFDC6B55), fontSize = 11.sp)
                         }
+                        Text("REPEAT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Never", "Daily", "Weekly").forEach { repeat ->
+                                FilterChip(
+                                    selected = newTaskRecurrence == repeat,
+                                    onClick = { newTaskRecurrence = repeat },
+                                    label = { Text(repeat) }
+                                )
+                            }
+                        }
                         Text("CATEGORY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Work", "Learning", "Personal").forEach { category ->
@@ -471,7 +498,8 @@ fun TimeraApp() {
                                 category = newTaskCategory,
                                 done = if (existingIndex >= 0) tasks[existingIndex].done else false,
                                 dueAtMillis = newTaskDueAtMillis,
-                                reminderAtMillis = reminder
+                                reminderAtMillis = reminder,
+                                recurrence = newTaskRecurrence
                             )
                             if (existingIndex >= 0) {
                                 TaskReminderScheduler.cancel(context, task.id)
@@ -496,11 +524,12 @@ fun TimeraApp() {
                             newTaskCategory = "Work"
                             newTaskDueAtMillis = null
                             newTaskReminderAtMillis = null
+                            newTaskRecurrence = "Never"
                             showAddTask = false
                         }
                     }) { Text(if (editingTaskId == null) "Add task" else "Save changes") }
                 },
-                dismissButton = { TextButton(onClick = { showAddTask = false; editingTaskId = null; newTaskDueAtMillis = null; newTaskReminderAtMillis = null }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { showAddTask = false; editingTaskId = null; newTaskDueAtMillis = null; newTaskReminderAtMillis = null; newTaskRecurrence = "Never" }) { Text("Cancel") } },
                 containerColor = Color.White
             )
         }
