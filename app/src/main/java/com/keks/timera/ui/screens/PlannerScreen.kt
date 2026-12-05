@@ -35,6 +35,9 @@ import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Repeat
@@ -71,12 +74,15 @@ import java.time.format.TextStyle
 fun PlannerScreen(
     tasks: SnapshotStateList<TimeraTask>,
     onToggleTask: (Long) -> Unit,
-    onAddTask: () -> Unit
+    onAddTask: () -> Unit,
+    onEditTask: (TimeraTask) -> Unit,
+    onDeleteTask: (Long) -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf("All") }
+    var taskMenuId by remember { mutableStateOf<Long?>(null) }
     val visibleTasks = tasks
         .filter { selectedCategory == "All" || it.category == selectedCategory }
-        .sortedBy { it.dueAtMillis ?: Long.MAX_VALUE }
+        .sortedWith(compareBy<TimeraTask> { it.done }.thenBy { it.dueAtMillis ?: Long.MAX_VALUE })
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -157,6 +163,26 @@ fun PlannerScreen(
                             }
                         }
                         Text(if (task.done) "DONE" else "TO DO", color = if (task.done) Color(0xFF059669) else Indigo, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                        Box {
+                            IconButton(onClick = { taskMenuId = task.id }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = "Task options", tint = Muted)
+                            }
+                            DropdownMenu(
+                                expanded = taskMenuId == task.id,
+                                onDismissRequest = { taskMenuId = null }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Edit task") },
+                                    leadingIcon = { Icon(Icons.Outlined.Edit, null) },
+                                    onClick = { taskMenuId = null; onEditTask(task) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Delete task", color = MaterialTheme.colorScheme.error) },
+                                    leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                                    onClick = { taskMenuId = null; onDeleteTask(task.id) }
+                                )
+                            }
+                        }
                     }
                 }
             }
