@@ -8,6 +8,7 @@ class FocusAlarmBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             FocusNotificationScheduler.rescheduleSavedTimer(context)
+            TaskReminderScheduler.rescheduleSavedTasks(context)
         }
     }
 }
