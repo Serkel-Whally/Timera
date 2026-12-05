@@ -143,6 +143,7 @@ fun TimeraApp() {
     var focusRunning by remember { mutableStateOf(restoredFocusWasRunning && restoredFocusDeadline > System.currentTimeMillis()) }
     var focusDeadlineMillis by remember { mutableLongStateOf(if (restoredFocusWasRunning) restoredFocusDeadline else 0L) }
     var focusIsBreak by remember { mutableStateOf(restoredFocusIsBreak) }
+    var pendingTaskReminder by remember { mutableStateOf<TimeraTask?>(null) }
     val focusNotificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -162,7 +163,6 @@ fun TimeraApp() {
     var newTaskCategory by remember { mutableStateOf("Work") }
     var newTaskDueAtMillis by remember { mutableStateOf<Long?>(null) }
     var newTaskReminderAtMillis by remember { mutableStateOf<Long?>(null) }
-    var pendingTaskReminder by remember { mutableStateOf<TimeraTask?>(null) }
 
     fun chooseTaskDateTime(onSelected: (Long) -> Unit) {
         val now = Calendar.getInstance()
