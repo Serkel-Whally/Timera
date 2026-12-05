@@ -86,8 +86,8 @@ fun TimeraApp() {
 
     var selectedTab by remember { mutableStateOf(Tab.HOME) }
     var selectedTaskId by remember { mutableLongStateOf(tasks.firstOrNull { !it.done }?.id ?: 2L) }
-    var trackerStartedAtMillis by remember { mutableLongStateOf(prefs.getLong("tracker_started_at", 0L)) }
-    var trackerRunning by remember { mutableStateOf(prefs.getBoolean("tracker_running", false) && trackerStartedAtMillis > 0L) }
+    var trackerStartedAtMillis by remember { mutableLongStateOf(repository.getLong("tracker_started_at", 0L)) }
+    var trackerRunning by remember { mutableStateOf(repository.getBoolean("tracker_running", false) && trackerStartedAtMillis > 0L) }
     val trackingByDay = remember {
         mutableStateMapOf<String, Long>().apply {
             putAll(repository.loadLongHistory("tracking_days"))
@@ -207,13 +207,15 @@ fun TimeraApp() {
                                 trackerStartedAtMillis = 0L
                                 trackerRunning = false
                                 trackerNowMillis = now
-                                prefs.edit().putBoolean("tracker_running", false).remove("tracker_started_at").apply()
+                                repository.putBoolean("tracker_running", false)
+                                repository.remove("tracker_started_at")
                             } else {
                                 val now = System.currentTimeMillis()
                                 trackerStartedAtMillis = now
                                 trackerNowMillis = now
                                 trackerRunning = true
-                                prefs.edit().putLong("tracker_started_at", now).putBoolean("tracker_running", true).apply()
+                                repository.putLong("tracker_started_at", now)
+                                repository.putBoolean("tracker_running", true)
                             }
                         },
                         onOpenFocus = { selectedTab = Tab.FOCUS },
