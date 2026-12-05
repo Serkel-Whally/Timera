@@ -135,7 +135,7 @@ fun HomeScreen(
                         }
                     }
                     Text(
-                        if (trackerRunning) "You're tracking time. Stay in your flow." else "Choose a task and start tracking your time.",
+                        if (trackerRunning) "Tracking: ${tasks.firstOrNull { it.id == trackingTaskId }?.title ?: "your task"}" else "Choose a task and start tracking your time.",
                         color = Color.White.copy(alpha = .78f), fontSize = 12.sp
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
