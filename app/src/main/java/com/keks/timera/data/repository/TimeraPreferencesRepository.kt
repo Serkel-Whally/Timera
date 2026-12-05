@@ -24,7 +24,8 @@ class TimeraPreferencesRepository(private val preferences: SharedPreferences) {
                             item.optString("category", "Personal"),
                             item.optBoolean("done"),
                             item.takeIf { it.has("dueAtMillis") && !it.isNull("dueAtMillis") }?.optLong("dueAtMillis"),
-                            item.takeIf { it.has("reminderAtMillis") && !it.isNull("reminderAtMillis") }?.optLong("reminderAtMillis")
+                            item.takeIf { it.has("reminderAtMillis") && !it.isNull("reminderAtMillis") }?.optLong("reminderAtMillis"),
+                            item.optString("recurrence", "Never").takeIf { it in setOf("Never", "Daily", "Weekly") } ?: "Never"
                         )
                     )
                 }
@@ -50,6 +51,7 @@ class TimeraPreferencesRepository(private val preferences: SharedPreferences) {
                     .put("done", task.done)
                     .put("dueAtMillis", task.dueAtMillis)
                     .put("reminderAtMillis", task.reminderAtMillis)
+                    .put("recurrence", task.recurrence)
             )
         }
         preferences.edit().putString(KEY_TASKS, array.toString()).apply()
