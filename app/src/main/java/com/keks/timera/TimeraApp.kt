@@ -97,7 +97,16 @@ fun TimeraApp() {
     val liveTrackingHistory = if (trackerRunning) {
         addTrackingInterval(trackingByDay.toMap(), trackerStartedAtMillis, trackerNowMillis)
     } else trackingByDay.toMap()
-    val today = LocalDate.now()
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = java.time.ZonedDateTime.now()
+            val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+            val millisUntilMidnight = java.time.Duration.between(now, nextMidnight).toMillis().coerceAtLeast(1_000L)
+            delay(millisUntilMidnight)
+            today = LocalDate.now()
+        }
+    }
     val trackedTodaySeconds = trackingSecondsForDate(liveTrackingHistory, today)
     val weeklyTrackedSeconds = trackingWeekEndingOn(liveTrackingHistory, today)
     fun persistTrackingHistory(history: Map<String, Long>) {
@@ -111,7 +120,7 @@ fun TimeraApp() {
     fun persistFocusSessions(history: Map<String, Int>) {
         repository.saveIntHistory("focus_sessions_by_day", history)
     }
-    val focusSessionsToday = focusSessionsForDate(focusSessionsByDay, LocalDate.now())
+    val focusSessionsToday = focusSessionsForDate(focusSessionsByDay, today)
     val restoredFocusDeadline = remember { repository.getLong("focus_deadline_at", 0L) }
     val restoredFocusWasRunning = remember { repository.getBoolean("focus_running", false) }
     val restoredFocusIsBreak = remember { repository.getBoolean("focus_is_break", false) }
