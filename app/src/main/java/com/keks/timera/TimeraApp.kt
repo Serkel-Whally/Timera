@@ -6,6 +6,8 @@ import com.keks.timera.ui.theme.*
 import com.keks.timera.util.addTrackingInterval
 import com.keks.timera.util.trackingSecondsForDate
 import com.keks.timera.util.trackingWeekEndingOn
+import com.keks.timera.util.recordFocusSession
+import com.keks.timera.util.focusSessionsForDate
 
 
 import androidx.compose.animation.AnimatedContent
@@ -135,6 +137,27 @@ fun TimeraApp() {
         history.forEach { (date, seconds) -> json.put(date, seconds) }
         prefs.edit().putString("tracking_days", json.toString()).apply()
     }
+    val focusSessionsByDay = remember {
+        mutableStateMapOf<String, Int>().apply {
+            runCatching {
+                val saved = prefs.getString("focus_sessions_by_day", null)
+                if (!saved.isNullOrBlank()) {
+                    val json = JSONObject(saved)
+                    val keys = json.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        put(key, json.optInt(key, 0).coerceAtLeast(0))
+                    }
+                }
+            }
+        }
+    }
+    fun persistFocusSessions(history: Map<String, Int>) {
+        val json = JSONObject()
+        history.forEach { (date, count) -> json.put(date, count) }
+        prefs.edit().putString("focus_sessions_by_day", json.toString()).apply()
+    }
+    val focusSessionsToday = focusSessionsForDate(focusSessionsByDay, LocalDate.now())
     var focusSeconds by remember { mutableIntStateOf(25 * 60) }
     var focusRunning by remember { mutableStateOf(false) }
     var focusIsBreak by remember { mutableStateOf(false) }
@@ -159,6 +182,10 @@ fun TimeraApp() {
                 if (!focusIsBreak) {
                     focusCompleted += 1
                     prefs.edit().putInt("focus_completed", focusCompleted).apply()
+                    val updatedHistory = recordFocusSession(focusSessionsByDay.toMap(), LocalDate.now())
+                    focusSessionsByDay.clear()
+                    focusSessionsByDay.putAll(updatedHistory)
+                    persistFocusSessions(updatedHistory)
                 }
             }
         }
@@ -265,7 +292,7 @@ fun TimeraApp() {
                         onReset = { focusRunning = false; focusIsBreak = false; focusSeconds = 25 * 60 },
                         onShortBreak = { focusRunning = false; focusIsBreak = true; focusSeconds = 5 * 60 }
                     )
-                    Tab.INSIGHTS -> InsightsScreen(trackedTodaySeconds, weeklyTrackedSeconds, focusCompleted, tasks.count { it.done }, tasks.size)
+                    Tab.INSIGHTS -> InsightsScreen(trackedTodaySeconds, weeklyTrackedSeconds, focusSessionsToday, focusCompleted, tasks.count { it.done }, tasks.size)
                 }
             }
         }
