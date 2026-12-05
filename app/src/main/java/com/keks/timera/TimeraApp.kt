@@ -21,6 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
 import android.content.Intent
 import android.provider.CalendarContract
+import android.provider.Settings as AndroidSettings
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.pm.PackageManager
@@ -328,7 +329,13 @@ fun TimeraApp() {
                             completedHabits = if (habit in completedHabits) completedHabits - habit else completedHabits + habit
                             repository.saveStringSet("habits_${today}", completedHabits)
                         },
-                        onOpenPlanner = { selectedTab = Tab.PLANNER }
+                        onOpenPlanner = { selectedTab = Tab.PLANNER },
+                        onOpenNotificationSettings = {
+                            val settingsIntent = Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName)
+                            }
+                            runCatching { context.startActivity(settingsIntent) }
+                        }
                     )
                     Tab.PLANNER -> PlannerScreen(
                         tasks,
