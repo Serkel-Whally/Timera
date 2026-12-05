@@ -67,7 +67,7 @@ import java.util.Locale
 
 
 @Composable
-fun InsightsScreen(trackedSeconds: Int, focusCompleted: Int, completedTasks: Int, totalTasks: Int) {
+fun InsightsScreen(trackedSeconds: Int, weeklyTrackedSeconds: List<Int>, focusCompleted: Int, completedTasks: Int, totalTasks: Int) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
@@ -88,17 +88,18 @@ fun InsightsScreen(trackedSeconds: Int, focusCompleted: Int, completedTasks: Int
             Surface(color = Color.White, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp)) {
                     Text("This week", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("Your tracked time will build this picture.", color = Muted, fontSize = 11.sp)
+                    Text(if (weeklyTrackedSeconds.any { it > 0 }) "Daily tracked time, Monday to Sunday." else "Your tracked time will appear here as you use the timer.", color = Muted, fontSize = 11.sp)
                     Spacer(Modifier.height(24.dp))
                     Row(Modifier.fillMaxWidth().height(116.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                         listOf("M", "T", "W", "T", "F", "S", "S").forEachIndexed { index, day ->
-                            val value = if (index == 2) (trackedSeconds / 3600f).coerceIn(0.08f, 1f) else 0f
+                            val maxSeconds = weeklyTrackedSeconds.maxOrNull()?.coerceAtLeast(1) ?: 1
+                            val value = (weeklyTrackedSeconds.getOrElse(index) { 0 }.toFloat() / maxSeconds).coerceIn(0f, 1f)
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom, modifier = Modifier.weight(1f)) {
                                 Box(Modifier.width(19.dp).height(92.dp).clip(RoundedCornerShape(8.dp)).background(Canvas), contentAlignment = Alignment.BottomCenter) {
                                     if (value > 0f) Box(Modifier.fillMaxWidth().fillMaxHeight(value).clip(RoundedCornerShape(8.dp)).background(Indigo))
                                 }
                                 Spacer(Modifier.height(8.dp))
-                                Text(day, color = if (index == 2) Indigo else Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                Text(day, color = if (value > 0f) Indigo else Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
