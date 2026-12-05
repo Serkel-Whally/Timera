@@ -42,10 +42,14 @@ object FocusNotificationScheduler {
         }
     }
 
-    fun cancel(context: Context) {
+    fun cancelScheduled(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarmManager.cancel(alarmPendingIntent(context, false))
         alarmManager.cancel(alarmPendingIntent(context, true))
+    }
+
+    fun cancel(context: Context) {
+        cancelScheduled(context)
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
     }
 
