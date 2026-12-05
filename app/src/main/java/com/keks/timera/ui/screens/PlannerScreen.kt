@@ -82,7 +82,7 @@ fun PlannerScreen(
     onDeleteTask: (Long) -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf("All") }
-    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var selectedDate by remember(today) { mutableStateOf(today) }
     val today = LocalDate.now()
     val filteredTasks = tasks.filter { selectedCategory == "All" || it.category == selectedCategory }
     fun dueDate(task: TimeraTask): LocalDate? = task.dueAtMillis?.let {
