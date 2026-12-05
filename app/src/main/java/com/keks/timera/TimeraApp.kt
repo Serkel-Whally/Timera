@@ -12,11 +12,14 @@ import com.keks.timera.util.focusSessionsForDate
 import com.keks.timera.util.focusTimerRemainingSeconds
 import com.keks.timera.util.isFocusTimerExpired
 import com.keks.timera.notifications.FocusNotificationScheduler
+import com.keks.timera.notifications.TaskReminderScheduler
 
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.pm.PackageManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -79,6 +82,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.time.LocalDate
+import java.util.Calendar
 
 
 @Composable
@@ -145,11 +149,50 @@ fun TimeraApp() {
         if (granted && focusDeadlineMillis > 0L) {
             FocusNotificationScheduler.schedule(context, focusDeadlineMillis, focusIsBreak)
         }
+        if (granted) {
+            pendingTaskReminder?.let { task ->
+                task.reminderAtMillis?.let { TaskReminderScheduler.schedule(context, task.id, task.title, it) }
+                pendingTaskReminder = null
+            }
+        }
     }
     var focusCompleted by remember { mutableIntStateOf(repository.getInt("focus_completed", 0)) }
     var showAddTask by remember { mutableStateOf(false) }
     var newTaskTitle by remember { mutableStateOf("") }
     var newTaskCategory by remember { mutableStateOf("Work") }
+    var newTaskDueAtMillis by remember { mutableStateOf<Long?>(null) }
+    var newTaskReminderAtMillis by remember { mutableStateOf<Long?>(null) }
+    var pendingTaskReminder by remember { mutableStateOf<TimeraTask?>(null) }
+
+    fun chooseTaskDateTime(onSelected: (Long) -> Unit) {
+        val now = Calendar.getInstance()
+        DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                val selected = Calendar.getInstance().apply {
+                    set(Calendar.YEAR, year)
+                    set(Calendar.MONTH, month)
+                    set(Calendar.DAY_OF_MONTH, day)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                TimePickerDialog(
+                    context,
+                    { _, hour, minute ->
+                        selected.set(Calendar.HOUR_OF_DAY, hour)
+                        selected.set(Calendar.MINUTE, minute)
+                        onSelected(selected.timeInMillis)
+                    },
+                    now.get(Calendar.HOUR_OF_DAY),
+                    now.get(Calendar.MINUTE),
+                    false
+                ).show()
+            },
+            now.get(Calendar.YEAR),
+            now.get(Calendar.MONTH),
+            now.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
     var completedHabits by remember { mutableStateOf(repository.loadStringSet("habits")) }
 
     LaunchedEffect(trackerRunning) {
@@ -285,7 +328,12 @@ fun TimeraApp() {
                         tasks,
                         onToggleTask = { id ->
                             val index = tasks.indexOfFirst { it.id == id }
-                            if (index >= 0) tasks[index] = tasks[index].copy(done = !tasks[index].done)
+                            if (index >= 0) {
+                                val updated = tasks[index].copy(done = !tasks[index].done)
+                                tasks[index] = updated
+                                if (updated.done) TaskReminderScheduler.cancel(context, id)
+                                else updated.reminderAtMillis?.let { TaskReminderScheduler.schedule(context, id, updated.title, it) }
+                            }
                             saveTasks()
                         },
                         onAddTask = { showAddTask = true }
@@ -363,6 +411,25 @@ fun TimeraApp() {
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp)
                         )
+                        OutlinedButton(
+                            onClick = { chooseTaskDateTime { newTaskDueAtMillis = it } },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Outlined.EventNote, null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(newTaskDueAtMillis?.let { "Due: " + java.text.SimpleDateFormat("EEE, d MMM · h:mm a", Locale.getDefault()).format(java.util.Date(it)) } ?: "Add due date & time")
+                        }
+                        OutlinedButton(
+                            onClick = { chooseTaskDateTime { newTaskReminderAtMillis = it } },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Outlined.Schedule, null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(newTaskReminderAtMillis?.let { "Remind: " + java.text.SimpleDateFormat("EEE, d MMM · h:mm a", Locale.getDefault()).format(java.util.Date(it)) } ?: "Set a reminder")
+                        }
+                        if (newTaskReminderAtMillis != null && newTaskReminderAtMillis!! <= System.currentTimeMillis()) {
+                            Text("Choose a reminder time in the future.", color = Color(0xFFDC6B55), fontSize = 11.sp)
+                        }
                         Text("CATEGORY", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Work", "Learning", "Personal").forEach { category ->
@@ -378,16 +445,36 @@ fun TimeraApp() {
                 confirmButton = {
                     TextButton(onClick = {
                         if (newTaskTitle.isNotBlank()) {
-                            val task = TimeraTask(System.currentTimeMillis(), newTaskTitle.trim(), newTaskCategory)
+                            val reminder = newTaskReminderAtMillis?.takeIf { it > System.currentTimeMillis() }
+                            val task = TimeraTask(
+                                System.currentTimeMillis(),
+                                newTaskTitle.trim(),
+                                newTaskCategory,
+                                dueAtMillis = newTaskDueAtMillis,
+                                reminderAtMillis = reminder
+                            )
                             tasks.add(task)
                             selectedTaskId = task.id
                             saveTasks()
+                            if (reminder != null) {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    pendingTaskReminder = task
+                                    focusNotificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    TaskReminderScheduler.schedule(context, task.id, task.title, reminder)
+                                }
+                            }
                             newTaskTitle = ""
+                            newTaskCategory = "Work"
+                            newTaskDueAtMillis = null
+                            newTaskReminderAtMillis = null
                             showAddTask = false
                         }
                     }) { Text("Add task") }
                 },
-                dismissButton = { TextButton(onClick = { showAddTask = false }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { showAddTask = false; newTaskDueAtMillis = null; newTaskReminderAtMillis = null }) { Text("Cancel") } },
                 containerColor = Color.White
             )
         }
