@@ -25,6 +25,7 @@ import com.keks.timera.notifications.TaskReminderScheduler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -108,16 +109,21 @@ fun TimeraApp() {
         if (uri != null) {
             val backup = JSONObject().apply {
                 put("format", "timera-backup")
-                put("version", 1)
+                put("version", 2)
                 put("exportedAt", System.currentTimeMillis())
                 put("preferences", JSONObject().apply {
                     prefs.all.forEach { (key, value) ->
-                        val jsonValue = when (value) {
-                            is Set<*> -> JSONArray().also { array -> value.filterIsInstance<String>().forEach(array::put) }
-                            is String, is Boolean, is Int, is Long, is Float, is Double -> value
+                        val typedValue = when (value) {
+                            is Set<*> -> JSONObject().put("type", "string_set").put("value", JSONArray().also { array -> value.filterIsInstance<String>().forEach(array::put) })
+                            is String -> JSONObject().put("type", "string").put("value", value)
+                            is Boolean -> JSONObject().put("type", "boolean").put("value", value)
+                            is Int -> JSONObject().put("type", "int").put("value", value)
+                            is Long -> JSONObject().put("type", "long").put("value", value)
+                            is Float -> JSONObject().put("type", "float").put("value", value.toDouble())
+                            is Double -> JSONObject().put("type", "double").put("value", value)
                             else -> null
                         }
-                        if (jsonValue != null) put(key, jsonValue)
+                        if (typedValue != null) put(key, typedValue)
                     }
                 })
             }
@@ -126,6 +132,19 @@ fun TimeraApp() {
                     ?: error("Unable to open destination")
             }.isSuccess
             Toast.makeText(context, if (saved) "Timera data exported" else "Couldn't save your backup", Toast.LENGTH_LONG).show()
+        }
+    }
+    var pendingRestorePreferences by remember { mutableStateOf<JSONObject?>(null) }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            val parsed = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { JSONObject(it.readText()) }
+                    ?: error("Unable to read backup")
+            }.getOrNull()
+            val preferences = parsed?.optJSONObject("preferences")
+            val valid = parsed?.optString("format") == "timera-backup" && parsed.optInt("version") == 2 && preferences != null
+            if (valid) pendingRestorePreferences = preferences
+            else Toast.makeText(context, "This isn't a supported Timera backup.", Toast.LENGTH_LONG).show()
         }
     }
     val tasks = remember {
@@ -532,6 +551,9 @@ fun TimeraApp() {
                         onExportData = {
                             val fileName = "Timera-backup-${LocalDate.now()}.json"
                             backupLauncher.launch(fileName)
+                        },
+                        onImportData = {
+                            restoreLauncher.launch(arrayOf("application/json", "text/json", "text/plain"))
                         }
                     )
                 }
@@ -635,6 +657,61 @@ fun TimeraApp() {
                     }) { Text(if (editingTaskId == null) "Add task" else "Save changes") }
                 },
                 dismissButton = { TextButton(onClick = { showAddTask = false; editingTaskId = null; newTaskDueAtMillis = null; newTaskReminderAtMillis = null; newTaskRecurrence = "Never" }) { Text("Cancel") } },
+                containerColor = Color.White
+            )
+        }
+        if (pendingRestorePreferences != null) {
+            AlertDialog(
+                onDismissRequest = { pendingRestorePreferences = null },
+                title = { Text("Replace this app's data?", fontWeight = FontWeight.Bold) },
+                text = { Text("Restoring this backup replaces the tasks, time records, focus history and habit check-ins currently stored on this device.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val data = pendingRestorePreferences
+                        if (data != null) {
+                            val editor = prefs.edit().clear()
+                            val keys = data.keys()
+                            while (keys.hasNext()) {
+                                val key = keys.next()
+                                val entry = data.optJSONObject(key) ?: continue
+                                val value = entry.opt("value")
+                                when (entry.optString("type")) {
+                                    "string" -> if (value is String) editor.putString(key, value)
+                                    "boolean" -> if (value is Boolean) editor.putBoolean(key, value)
+                                    "int" -> if (value is Number) editor.putInt(key, value.toInt())
+                                    "long" -> if (value is Number) editor.putLong(key, value.toLong())
+                                    "float" -> if (value is Number) editor.putFloat(key, value.toFloat())
+                                    "double" -> if (value is Number) editor.putFloat(key, value.toFloat())
+                                    "string_set" -> if (value is JSONArray) {
+                                        val strings = buildSet {
+                                            for (index in 0 until value.length()) {
+                                                val item = value.opt(index)
+                                                if (item is String) add(item)
+                                            }
+                                        }
+                                        editor.putStringSet(key, strings)
+                                    }
+                                }
+                            }
+                            val restored = editor.commit()
+                            pendingRestorePreferences = null
+                            if (restored) {
+                                FocusNotificationScheduler.cancel(context)
+                                repository.loadTasks().filter { !it.done }.forEach { task ->
+                                    task.reminderAtMillis?.takeIf { it > System.currentTimeMillis() }?.let { reminder ->
+                                        TaskReminderScheduler.schedule(context, task.id, task.title, reminder)
+                                    }
+                                }
+                                FocusNotificationScheduler.rescheduleSavedTimer(context)
+                                Toast.makeText(context, "Timera backup restored", Toast.LENGTH_LONG).show()
+                                (context as? Activity)?.recreate()
+                            } else {
+                                Toast.makeText(context, "Couldn't restore this backup.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }) { Text("Replace data") }
+                },
+                dismissButton = { TextButton(onClick = { pendingRestorePreferences = null }) { Text("Cancel") } },
                 containerColor = Color.White
             )
         }
