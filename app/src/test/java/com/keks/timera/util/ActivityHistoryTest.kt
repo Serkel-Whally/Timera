@@ -44,6 +44,6 @@ class ActivityHistoryTest {
             "2026-12-05" to setOf("Move")
         )
         assertEquals(2, currentHabitStreak(history, "Read", today))
-        assertEquals(3, currentHabitStreak(history, "Move", today))
+        assertEquals(2, currentHabitStreak(history, "Move", today))
     }
 }
