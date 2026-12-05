@@ -333,6 +333,7 @@ fun TimeraApp() {
                             focusSeconds = 5 * 60
                             repository.putBoolean("focus_running", false)
                             repository.remove("focus_deadline_at")
+                            FocusNotificationScheduler.cancel(context)
                             repository.putInt("focus_seconds", focusSeconds)
                             repository.putBoolean("focus_is_break", true)
                         }
