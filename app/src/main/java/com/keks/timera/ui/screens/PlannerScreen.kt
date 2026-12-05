@@ -73,6 +73,11 @@ fun PlannerScreen(
     onToggleTask: (Long) -> Unit,
     onAddTask: () -> Unit
 ) {
+    var selectedCategory by remember { mutableStateOf("All") }
+    val visibleTasks = tasks
+        .filter { selectedCategory == "All" || it.category == selectedCategory }
+        .sortedBy { it.dueAtMillis ?: Long.MAX_VALUE }
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -97,17 +102,42 @@ fun PlannerScreen(
                 }
             }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(18.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf("All", "Work", "Learning", "Personal").forEach { category ->
+                FilterChip(
+                    selected = selectedCategory == category,
+                    onClick = { selectedCategory = category },
+                    label = { Text(category, fontSize = 11.sp) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        Spacer(Modifier.height(18.dp))
         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Your tasks", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-            Text("${tasks.count { it.done }} of ${tasks.size} done", color = Muted, fontSize = 11.sp)
+            Text("${visibleTasks.count { it.done }} of ${visibleTasks.size} done", color = Muted, fontSize = 11.sp)
         }
         Spacer(Modifier.height(12.dp))
         LazyColumn(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(tasks, key = { it.id }) { task ->
+            if (visibleTasks.isEmpty()) {
+                item {
+                    Text(
+                        "No tasks in this category yet.",
+                        color = Muted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+            items(visibleTasks, key = { it.id }) { task ->
                 Surface(color = Color.White, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().animateContentSize(tween(220)).clickable { onToggleTask(task.id) }) {
                     Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(24.dp).clip(CircleShape).background(if (task.done) Mint else Canvas), Alignment.Center) {
