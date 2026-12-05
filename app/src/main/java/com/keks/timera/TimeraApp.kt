@@ -3,6 +3,9 @@ import com.keks.timera.data.model.Tab
 import com.keks.timera.data.model.TimeraTask
 import com.keks.timera.ui.screens.*
 import com.keks.timera.ui.theme.*
+import com.keks.timera.util.addTrackingInterval
+import com.keks.timera.util.trackingSecondsForDate
+import com.keks.timera.util.trackingWeekEndingOn
 
 
 import androidx.compose.animation.AnimatedContent
@@ -65,6 +68,7 @@ import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+import java.time.LocalDate
 
 
 @Composable
@@ -104,9 +108,33 @@ fun TimeraApp() {
     var selectedTaskId by remember { mutableLongStateOf(tasks.firstOrNull { !it.done }?.id ?: 2L) }
     var trackerStartedAtMillis by remember { mutableLongStateOf(prefs.getLong("tracker_started_at", 0L)) }
     var trackerRunning by remember { mutableStateOf(prefs.getBoolean("tracker_running", false) && trackerStartedAtMillis > 0L) }
-    var accumulatedTrackedSeconds by remember { mutableIntStateOf(prefs.getInt("tracked_seconds", 0)) }
+    val trackingByDay = remember {
+        mutableStateMapOf<String, Long>().apply {
+            runCatching {
+                val saved = prefs.getString("tracking_days", null)
+                if (!saved.isNullOrBlank()) {
+                    val json = JSONObject(saved)
+                    val keys = json.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        put(key, json.optLong(key, 0L).coerceAtLeast(0L))
+                    }
+                }
+            }
+        }
+    }
     var trackerNowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val trackedSeconds = accumulatedTrackedSeconds + if (trackerRunning) ((trackerNowMillis - trackerStartedAtMillis) / 1000L).toInt().coerceAtLeast(0) else 0
+    val liveTrackingHistory = if (trackerRunning) {
+        addTrackingInterval(trackingByDay.toMap(), trackerStartedAtMillis, trackerNowMillis)
+    } else trackingByDay.toMap()
+    val today = LocalDate.now()
+    val trackedTodaySeconds = trackingSecondsForDate(liveTrackingHistory, today)
+    val weeklyTrackedSeconds = trackingWeekEndingOn(liveTrackingHistory, today)
+    fun persistTrackingHistory(history: Map<String, Long>) {
+        val json = JSONObject()
+        history.forEach { (date, seconds) -> json.put(date, seconds) }
+        prefs.edit().putString("tracking_days", json.toString()).apply()
+    }
     var focusSeconds by remember { mutableIntStateOf(25 * 60) }
     var focusRunning by remember { mutableStateOf(false) }
     var focusIsBreak by remember { mutableStateOf(false) }
@@ -191,12 +219,14 @@ fun TimeraApp() {
                         onToggleTracker = {
                             if (trackerRunning) {
                                 val now = System.currentTimeMillis()
-                                accumulatedTrackedSeconds += ((now - trackerStartedAtMillis) / 1000L).toInt().coerceAtLeast(0)
+                                val updatedHistory = addTrackingInterval(trackingByDay.toMap(), trackerStartedAtMillis, now)
+                                trackingByDay.clear()
+                                trackingByDay.putAll(updatedHistory)
+                                persistTrackingHistory(updatedHistory)
                                 trackerStartedAtMillis = 0L
                                 trackerRunning = false
                                 trackerNowMillis = now
-                                prefs.edit().putInt("tracked_seconds", accumulatedTrackedSeconds)
-                                    .putBoolean("tracker_running", false).remove("tracker_started_at").apply()
+                                prefs.edit().putBoolean("tracker_running", false).remove("tracker_started_at").apply()
                             } else {
                                 val now = System.currentTimeMillis()
                                 trackerStartedAtMillis = now
@@ -235,7 +265,7 @@ fun TimeraApp() {
                         onReset = { focusRunning = false; focusIsBreak = false; focusSeconds = 25 * 60 },
                         onShortBreak = { focusRunning = false; focusIsBreak = true; focusSeconds = 5 * 60 }
                     )
-                    Tab.INSIGHTS -> InsightsScreen(trackedSeconds, focusCompleted, tasks.count { it.done }, tasks.size)
+                    Tab.INSIGHTS -> InsightsScreen(trackedTodaySeconds, weeklyTrackedSeconds, focusCompleted, tasks.count { it.done }, tasks.size)
                 }
             }
         }
