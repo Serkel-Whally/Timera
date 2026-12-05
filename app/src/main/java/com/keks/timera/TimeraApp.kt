@@ -9,6 +9,8 @@ import com.keks.timera.util.trackingSecondsForDate
 import com.keks.timera.util.trackingWeekEndingOn
 import com.keks.timera.util.recordFocusSession
 import com.keks.timera.util.focusSessionsForDate
+import com.keks.timera.util.focusTimerRemainingSeconds
+import com.keks.timera.util.isFocusTimerExpired
 
 
 import androidx.compose.animation.AnimatedContent
@@ -126,7 +128,7 @@ fun TimeraApp() {
     val restoredFocusIsBreak = remember { repository.getBoolean("focus_is_break", false) }
     val restoredFocusSeconds = remember { repository.getInt("focus_seconds", 25 * 60).coerceIn(0, 25 * 60) }
     val restoredRemainingSeconds = if (restoredFocusWasRunning && restoredFocusDeadline > 0L) {
-        kotlin.math.ceil((restoredFocusDeadline - System.currentTimeMillis()).coerceAtLeast(0L) / 1000.0).toInt()
+        focusTimerRemainingSeconds(restoredFocusDeadline, System.currentTimeMillis())
     } else restoredFocusSeconds
     var focusSeconds by remember { mutableIntStateOf(restoredRemainingSeconds) }
     var focusRunning by remember { mutableStateOf(restoredFocusWasRunning && restoredFocusDeadline > System.currentTimeMillis()) }
@@ -161,16 +163,14 @@ fun TimeraApp() {
     }
 
     LaunchedEffect(Unit) {
-        if (restoredFocusWasRunning && restoredFocusDeadline > 0L && restoredFocusDeadline <= System.currentTimeMillis()) {
+        if (restoredFocusWasRunning && isFocusTimerExpired(restoredFocusDeadline, System.currentTimeMillis())) {
             focusSeconds = 0
             completeFocusSession()
         }
     }
     LaunchedEffect(focusRunning, focusDeadlineMillis) {
         while (focusRunning && focusDeadlineMillis > 0L) {
-            val remaining = kotlin.math.ceil(
-                (focusDeadlineMillis - System.currentTimeMillis()).coerceAtLeast(0L) / 1000.0
-            ).toInt()
+            val remaining = focusTimerRemainingSeconds(focusDeadlineMillis, System.currentTimeMillis())
             focusSeconds = remaining
             if (remaining <= 0) {
                 completeFocusSession()
@@ -274,9 +274,7 @@ fun TimeraApp() {
                         focusSeconds, focusRunning, focusCompleted, focusIsBreak,
                         onToggle = {
                             if (focusRunning) {
-                                val remaining = kotlin.math.ceil(
-                                    (focusDeadlineMillis - System.currentTimeMillis()).coerceAtLeast(0L) / 1000.0
-                                ).toInt()
+                                val remaining = focusTimerRemainingSeconds(focusDeadlineMillis, System.currentTimeMillis())
                                 focusSeconds = remaining
                                 focusRunning = false
                                 focusDeadlineMillis = 0L
