@@ -120,7 +120,6 @@ fun TimeraApp() {
                             is Int -> JSONObject().put("type", "int").put("value", value)
                             is Long -> JSONObject().put("type", "long").put("value", value)
                             is Float -> JSONObject().put("type", "float").put("value", value.toDouble())
-                            is Double -> JSONObject().put("type", "double").put("value", value)
                             else -> null
                         }
                         if (typedValue != null) put(key, typedValue)
@@ -142,7 +141,7 @@ fun TimeraApp() {
                     ?: error("Unable to read backup")
             }.getOrNull()
             val preferences = parsed?.optJSONObject("preferences")
-            val valid = parsed?.optString("format") == "timera-backup" && parsed.optInt("version") == 2 && preferences != null
+            val valid = parsed != null && parsed.optString("format") == "timera-backup" && parsed.optInt("version") == 2 && preferences != null
             if (valid) pendingRestorePreferences = preferences
             else Toast.makeText(context, "This isn't a supported Timera backup.", Toast.LENGTH_LONG).show()
         }
@@ -681,7 +680,6 @@ fun TimeraApp() {
                                     "int" -> if (value is Number) editor.putInt(key, value.toInt())
                                     "long" -> if (value is Number) editor.putLong(key, value.toLong())
                                     "float" -> if (value is Number) editor.putFloat(key, value.toFloat())
-                                    "double" -> if (value is Number) editor.putFloat(key, value.toFloat())
                                     "string_set" -> if (value is JSONArray) {
                                         val strings = buildSet {
                                             for (index in 0 until value.length()) {
