@@ -11,7 +11,6 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.keks.timera.MainActivity
-import com.keks.timera.R
 
 object FocusNotificationScheduler {
     const val EXTRA_IS_BREAK = "focus_is_break"
@@ -28,6 +27,19 @@ object FocusNotificationScheduler {
             deadlineMillis,
             pendingIntent
         )
+    }
+
+    fun rescheduleSavedTimer(context: Context) {
+        val prefs = context.getSharedPreferences("timera_local", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("focus_running", false)) return
+        val deadline = prefs.getLong("focus_deadline_at", 0L)
+        if (deadline <= 0L) return
+        val isBreak = prefs.getBoolean("focus_is_break", false)
+        if (deadline <= System.currentTimeMillis()) {
+            showCompletionNotification(context, isBreak)
+        } else {
+            schedule(context, deadline, isBreak)
+        }
     }
 
     fun cancel(context: Context) {
@@ -65,7 +77,7 @@ object FocusNotificationScheduler {
             "Great work. Take a short break before your next session."
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.timera_launcher)
+            .setSmallIcon(com.keks.timera.R.drawable.timera_notification)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
@@ -77,7 +89,11 @@ object FocusNotificationScheduler {
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            try {
+                NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            } catch (_: SecurityException) {
+                // Notification access may be revoked between the permission check and delivery.
+            }
         }
     }
 
