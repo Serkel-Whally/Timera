@@ -11,8 +11,13 @@ import com.keks.timera.util.recordFocusSession
 import com.keks.timera.util.focusSessionsForDate
 import com.keks.timera.util.focusTimerRemainingSeconds
 import com.keks.timera.util.isFocusTimerExpired
+import com.keks.timera.notifications.FocusNotificationScheduler
 
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.os.Build
+import android.content.pm.PackageManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -134,6 +139,13 @@ fun TimeraApp() {
     var focusRunning by remember { mutableStateOf(restoredFocusWasRunning && restoredFocusDeadline > System.currentTimeMillis()) }
     var focusDeadlineMillis by remember { mutableLongStateOf(if (restoredFocusWasRunning) restoredFocusDeadline else 0L) }
     var focusIsBreak by remember { mutableStateOf(restoredFocusIsBreak) }
+    val focusNotificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted && focusDeadlineMillis > 0L) {
+            FocusNotificationScheduler.schedule(context, focusDeadlineMillis, focusIsBreak)
+        }
+    }
     var focusCompleted by remember { mutableIntStateOf(repository.getInt("focus_completed", 0)) }
     var showAddTask by remember { mutableStateOf(false) }
     var newTaskTitle by remember { mutableStateOf("") }
@@ -147,6 +159,7 @@ fun TimeraApp() {
         }
     }
     fun completeFocusSession() {
+        FocusNotificationScheduler.cancel(context)
         if (!focusIsBreak) {
             focusCompleted += 1
             repository.putInt("focus_completed", focusCompleted)
@@ -281,6 +294,7 @@ fun TimeraApp() {
                                 repository.putInt("focus_seconds", remaining)
                                 repository.putBoolean("focus_running", false)
                                 repository.remove("focus_deadline_at")
+                                FocusNotificationScheduler.cancel(context)
                             } else {
                                 val duration = if (focusSeconds <= 0) {
                                     if (focusIsBreak) 5 * 60 else 25 * 60
@@ -292,6 +306,13 @@ fun TimeraApp() {
                                 repository.putBoolean("focus_is_break", focusIsBreak)
                                 repository.putLong("focus_deadline_at", focusDeadlineMillis)
                                 repository.putBoolean("focus_running", true)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    focusNotificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    FocusNotificationScheduler.schedule(context, focusDeadlineMillis, focusIsBreak)
+                                }
                             }
                         },
                         onReset = {
@@ -301,6 +322,7 @@ fun TimeraApp() {
                             focusSeconds = 25 * 60
                             repository.putBoolean("focus_running", false)
                             repository.remove("focus_deadline_at")
+                            FocusNotificationScheduler.cancel(context)
                             repository.putInt("focus_seconds", focusSeconds)
                             repository.putBoolean("focus_is_break", false)
                         },
