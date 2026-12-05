@@ -464,17 +464,24 @@ fun TimeraApp() {
                     TextButton(onClick = {
                         if (newTaskTitle.isNotBlank()) {
                             val reminder = newTaskReminderAtMillis?.takeIf { it > System.currentTimeMillis() }
+                            val existingIndex = editingTaskId?.let { id -> tasks.indexOfFirst { it.id == id } } ?: -1
                             val task = TimeraTask(
-                                System.currentTimeMillis(),
-                                newTaskTitle.trim(),
-                                newTaskCategory,
+                                id = editingTaskId ?: System.currentTimeMillis(),
+                                title = newTaskTitle.trim(),
+                                category = newTaskCategory,
+                                done = if (existingIndex >= 0) tasks[existingIndex].done else false,
                                 dueAtMillis = newTaskDueAtMillis,
                                 reminderAtMillis = reminder
                             )
-                            tasks.add(task)
+                            if (existingIndex >= 0) {
+                                TaskReminderScheduler.cancel(context, task.id)
+                                tasks[existingIndex] = task
+                            } else {
+                                tasks.add(task)
+                            }
                             selectedTaskId = task.id
                             saveTasks()
-                            if (reminder != null) {
+                            if (reminder != null && !task.done) {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                                     context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                                 ) {
@@ -484,15 +491,37 @@ fun TimeraApp() {
                                     TaskReminderScheduler.schedule(context, task.id, task.title, reminder)
                                 }
                             }
+                            editingTaskId = null
                             newTaskTitle = ""
                             newTaskCategory = "Work"
                             newTaskDueAtMillis = null
                             newTaskReminderAtMillis = null
                             showAddTask = false
                         }
-                    }) { Text("Add task") }
+                    }) { Text(if (editingTaskId == null) "Add task" else "Save changes") }
                 },
-                dismissButton = { TextButton(onClick = { showAddTask = false; newTaskDueAtMillis = null; newTaskReminderAtMillis = null }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { showAddTask = false; editingTaskId = null; newTaskDueAtMillis = null; newTaskReminderAtMillis = null }) { Text("Cancel") } },
+                containerColor = Color.White
+            )
+        }
+        if (pendingDeleteTaskId != null) {
+            AlertDialog(
+                onDismissRequest = { pendingDeleteTaskId = null },
+                title = { Text("Delete this task?", fontWeight = FontWeight.Bold) },
+                text = { Text("This task and its scheduled reminder will be removed from your planner.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val id = pendingDeleteTaskId
+                        if (id != null) {
+                            TaskReminderScheduler.cancel(context, id)
+                            tasks.removeAll { it.id == id }
+                            if (selectedTaskId == id) selectedTaskId = tasks.firstOrNull { !it.done }?.id ?: 0L
+                            saveTasks()
+                        }
+                        pendingDeleteTaskId = null
+                    }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = { TextButton(onClick = { pendingDeleteTaskId = null }) { Text("Keep task") } },
                 containerColor = Color.White
             )
         }
