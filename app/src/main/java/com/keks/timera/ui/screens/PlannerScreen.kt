@@ -53,6 +53,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -119,6 +122,10 @@ fun PlannerScreen(
                     modifier = Modifier.clip(RoundedCornerShape(14.dp))
                         .background(if (isSelected) PaleIndigo else Color.Transparent)
                         .clickable { selectedDate = date }
+                        .semantics {
+                            contentDescription = date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
+                            selected = isSelected
+                        }
                         .padding(horizontal = 9.dp, vertical = 10.dp)
                 ) {
                     Text(date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(Locale.getDefault()).take(3), color = if (isSelected) Indigo else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
