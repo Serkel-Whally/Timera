@@ -92,6 +92,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Calendar
 
 
@@ -371,14 +373,28 @@ fun TimeraApp() {
                         onToggleTask = { id ->
                             val index = tasks.indexOfFirst { it.id == id }
                             if (index >= 0) {
-                                val updated = tasks[index].copy(done = !tasks[index].done)
+                                val original = tasks[index]
+                                val completedAt = System.currentTimeMillis()
+                                val updated = original.copy(
+                                    done = !original.done,
+                                    completedAtMillis = if (!original.done) completedAt else null
+                                )
                                 tasks[index] = updated
-                                val taskHistory = if (updated.done) {
-                                    recordTaskCompletion(taskCompletionsByDay.toMap(), LocalDate.now())
+                                val completionDate = if (!original.done) {
+                                    LocalDate.now()
                                 } else {
-                                    undoTaskCompletion(taskCompletionsByDay.toMap(), LocalDate.now())
+                                    original.completedAtMillis?.let {
+                                        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
+                                    }
                                 }
-                                persistTaskCompletions(taskHistory)
+                                if (completionDate != null) {
+                                    val taskHistory = if (updated.done) {
+                                        recordTaskCompletion(taskCompletionsByDay.toMap(), completionDate)
+                                    } else {
+                                        undoTaskCompletion(taskCompletionsByDay.toMap(), completionDate)
+                                    }
+                                    persistTaskCompletions(taskHistory)
+                                }
                                 if (updated.done) {
                                     TaskReminderScheduler.cancel(context, id)
                                     val nextId = maxOf(
