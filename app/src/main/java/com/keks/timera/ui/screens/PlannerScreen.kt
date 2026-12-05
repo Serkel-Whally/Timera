@@ -63,6 +63,8 @@ import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+import java.time.LocalDate
+import java.time.format.TextStyle
 
 
 @Composable
@@ -83,17 +85,21 @@ fun PlannerScreen(
             }
         }
         Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN").forEachIndexed { index, day ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (index == 2) PaleIndigo else Color.Transparent).padding(horizontal = 9.dp, vertical = 10.dp)) {
-                    Text(day, color = if (index == 2) Indigo else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            val today = LocalDate.now()
+            val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+            (0L..6L).forEach { offset ->
+                val date = monday.plusDays(offset)
+                val isToday = date == today
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (isToday) PaleIndigo else Color.Transparent).padding(horizontal = 9.dp, vertical = 10.dp)) {
+                    Text(date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(Locale.getDefault()).take(3), color = if (isToday) Indigo else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(7.dp))
-                    Text((index + 2).toString(), color = if (index == 2) Indigo else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(date.dayOfMonth.toString(), color = if (isToday) Indigo else Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }
         Spacer(Modifier.height(24.dp))
         Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Today's tasks", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+            Text("Your tasks", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
             Text("${tasks.count { it.done }} of ${tasks.size} done", color = Muted, fontSize = 11.sp)
         }
         Spacer(Modifier.height(12.dp))
