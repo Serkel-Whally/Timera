@@ -168,7 +168,7 @@ fun HomeScreen(
             }
         }
         item {
-            SectionHeading("Daily habits", "Build consistency")
+            SectionHeading("Daily habits", "${completedHabits.size}/3 complete")
             Spacer(Modifier.height(10.dp))
             Surface(color = Color.White, shape = RoundedCornerShape(22.dp)) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
