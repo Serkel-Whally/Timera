@@ -22,7 +22,9 @@ class TimeraPreferencesRepository(private val preferences: SharedPreferences) {
                             item.getLong("id"),
                             item.getString("title"),
                             item.optString("category", "Personal"),
-                            item.optBoolean("done")
+                            item.optBoolean("done"),
+                            item.takeIf { it.has("dueAtMillis") && !it.isNull("dueAtMillis") }?.optLong("dueAtMillis"),
+                            item.takeIf { it.has("reminderAtMillis") && !it.isNull("reminderAtMillis") }?.optLong("reminderAtMillis")
                         )
                     )
                 }
@@ -46,6 +48,8 @@ class TimeraPreferencesRepository(private val preferences: SharedPreferences) {
                     .put("title", task.title)
                     .put("category", task.category)
                     .put("done", task.done)
+                    .put("dueAtMillis", task.dueAtMillis)
+                    .put("reminderAtMillis", task.reminderAtMillis)
             )
         }
         preferences.edit().putString(KEY_TASKS, array.toString()).apply()
