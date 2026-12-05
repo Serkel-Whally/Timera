@@ -5,6 +5,8 @@ import com.keks.timera.data.repository.TimeraPreferencesRepository
 import com.keks.timera.ui.screens.*
 import com.keks.timera.ui.theme.*
 import com.keks.timera.util.addTrackingInterval
+import com.keks.timera.util.addTaskTrackingInterval
+import com.keks.timera.util.taskTrackingTotals
 import com.keks.timera.util.trackingSecondsForDate
 import com.keks.timera.util.trackingWeekEndingOn
 import com.keks.timera.util.recordFocusSession
@@ -153,6 +155,7 @@ fun TimeraApp() {
 
     var selectedTab by remember { mutableStateOf(Tab.HOME) }
     var selectedTaskId by remember { mutableLongStateOf(tasks.firstOrNull { !it.done }?.id ?: 2L) }
+    var trackerTaskId by remember { mutableLongStateOf(repository.getLong("tracker_task_id", selectedTaskId)) }
     var trackerStartedAtMillis by remember { mutableLongStateOf(repository.getLong("tracker_started_at", 0L)) }
     var trackerRunning by remember { mutableStateOf(repository.getBoolean("tracker_running", false) && trackerStartedAtMillis > 0L) }
     val trackingByDay = remember {
@@ -178,6 +181,22 @@ fun TimeraApp() {
     val weeklyTrackedSeconds = trackingWeekEndingOn(liveTrackingHistory, today)
     fun persistTrackingHistory(history: Map<String, Long>) {
         repository.saveLongHistory("tracking_days", history)
+    }
+    val taskTrackingByDay = remember {
+        mutableStateMapOf<String, Long>().apply { putAll(repository.loadLongHistory("task_tracking_days")) }
+    }
+    val liveTaskTrackingHistory = if (trackerRunning) {
+        addTaskTrackingInterval(taskTrackingByDay.toMap(), trackerTaskId, trackerStartedAtMillis, trackerNowMillis)
+    } else taskTrackingByDay.toMap()
+    val taskTrackingTotals = taskTrackingTotals(liveTaskTrackingHistory)
+    val trackedTaskBreakdown = tasks.mapNotNull { task ->
+        val seconds = taskTrackingTotals[task.id] ?: 0L
+        if (seconds > 0L) task.title to seconds.coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else null
+    }.sortedByDescending { it.second }.take(5)
+    fun persistTaskTrackingHistory(history: Map<String, Long>) {
+        taskTrackingByDay.clear()
+        taskTrackingByDay.putAll(history)
+        repository.saveLongHistory("task_tracking_days", history)
     }
     val focusSessionsByDay = remember {
         mutableStateMapOf<String, Int>().apply {
@@ -384,6 +403,8 @@ fun TimeraApp() {
                                 trackingByDay.clear()
                                 trackingByDay.putAll(updatedHistory)
                                 persistTrackingHistory(updatedHistory)
+                                val taskHistory = addTaskTrackingInterval(taskTrackingByDay.toMap(), trackerTaskId, trackerStartedAtMillis, now)
+                                persistTaskTrackingHistory(taskHistory)
                                 trackerStartedAtMillis = 0L
                                 trackerRunning = false
                                 trackerNowMillis = now
@@ -393,8 +414,10 @@ fun TimeraApp() {
                                 val now = System.currentTimeMillis()
                                 trackerStartedAtMillis = now
                                 trackerNowMillis = now
+                                trackerTaskId = selectedTaskId
                                 trackerRunning = true
                                 repository.putLong("tracker_started_at", now)
+                                repository.putLong("tracker_task_id", trackerTaskId)
                                 repository.putBoolean("tracker_running", true)
                             }
                         },
@@ -547,6 +570,7 @@ fun TimeraApp() {
                         trackedTodaySeconds, weeklyTrackedSeconds, focusSessionsToday, focusCompleted,
                         tasks.count { it.done }, tasks.size, weeklyTaskCompletions, taskCompletionStreak,
                         weeklyHabitCompletions, habitStreaks,
+                        trackedTaskBreakdown = trackedTaskBreakdown,
                         onExportData = {
                             val fileName = "Timera-backup-${LocalDate.now()}.json"
                             backupLauncher.launch(fileName)
