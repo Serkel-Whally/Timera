@@ -26,6 +26,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
 import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import android.provider.CalendarContract
 import android.provider.Settings as AndroidSettings
 import android.app.DatePickerDialog
@@ -102,6 +104,30 @@ fun TimeraApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("timera_local", android.content.Context.MODE_PRIVATE) }
     val repository = remember(prefs) { TimeraPreferencesRepository(prefs) }
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) {
+            val backup = JSONObject().apply {
+                put("format", "timera-backup")
+                put("version", 1)
+                put("exportedAt", System.currentTimeMillis())
+                put("preferences", JSONObject().apply {
+                    prefs.all.forEach { (key, value) ->
+                        val jsonValue = when (value) {
+                            is Set<*> -> JSONArray().also { array -> value.filterIsInstance<String>().forEach(array::put) }
+                            is String, is Boolean, is Int, is Long, is Float, is Double -> value
+                            else -> null
+                        }
+                        if (jsonValue != null) put(key, jsonValue)
+                    }
+                })
+            }
+            val saved = runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(backup.toString(2)) }
+                    ?: error("Unable to open destination")
+            }.isSuccess
+            Toast.makeText(context, if (saved) "Timera data exported" else "Couldn't save your backup", Toast.LENGTH_LONG).show()
+        }
+    }
     val tasks = remember {
         mutableStateListOf<TimeraTask>().apply { addAll(repository.loadTasks()) }
     }
@@ -502,7 +528,11 @@ fun TimeraApp() {
                     Tab.INSIGHTS -> InsightsScreen(
                         trackedTodaySeconds, weeklyTrackedSeconds, focusSessionsToday, focusCompleted,
                         tasks.count { it.done }, tasks.size, weeklyTaskCompletions, taskCompletionStreak,
-                        weeklyHabitCompletions, habitStreaks
+                        weeklyHabitCompletions, habitStreaks,
+                        onExportData = {
+                            val fileName = "Timera-backup-${LocalDate.now()}.json"
+                            backupLauncher.launch(fileName)
+                        }
                     )
                 }
             }
