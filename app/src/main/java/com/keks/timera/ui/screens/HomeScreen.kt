@@ -76,6 +76,7 @@ fun HomeScreen(
     trackedSeconds: Int,
     trackerRunning: Boolean,
     selectedTaskId: Long,
+    trackingTaskId: Long,
     onSelectTask: (Long) -> Unit,
     onToggleTracker: () -> Unit,
     onOpenFocus: () -> Unit,
@@ -167,7 +168,7 @@ fun HomeScreen(
                         TaskRow(
                             task = task,
                             selected = selectedTaskId == task.id,
-                            onClick = { onSelectTask(task.id) }
+                            onClick = { if (!trackerRunning) onSelectTask(task.id) }
                         )
                     }
                 }
