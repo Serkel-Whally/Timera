@@ -159,6 +159,8 @@ fun TimeraApp() {
     }
     var focusCompleted by remember { mutableIntStateOf(repository.getInt("focus_completed", 0)) }
     var showAddTask by remember { mutableStateOf(false) }
+    var editingTaskId by remember { mutableStateOf<Long?>(null) }
+    var pendingDeleteTaskId by remember { mutableStateOf<Long?>(null) }
     var newTaskTitle by remember { mutableStateOf("") }
     var newTaskCategory by remember { mutableStateOf("Work") }
     var newTaskDueAtMillis by remember { mutableStateOf<Long?>(null) }
@@ -336,7 +338,23 @@ fun TimeraApp() {
                             }
                             saveTasks()
                         },
-                        onAddTask = { showAddTask = true }
+                        onAddTask = {
+                            editingTaskId = null
+                            newTaskTitle = ""
+                            newTaskCategory = "Work"
+                            newTaskDueAtMillis = null
+                            newTaskReminderAtMillis = null
+                            showAddTask = true
+                        },
+                        onEditTask = { task ->
+                            editingTaskId = task.id
+                            newTaskTitle = task.title
+                            newTaskCategory = task.category
+                            newTaskDueAtMillis = task.dueAtMillis
+                            newTaskReminderAtMillis = task.reminderAtMillis
+                            showAddTask = true
+                        },
+                        onDeleteTask = { pendingDeleteTaskId = it }
                     )
                     Tab.FOCUS -> FocusScreen(
                         focusSeconds, focusRunning, focusCompleted, focusIsBreak,
@@ -401,7 +419,7 @@ fun TimeraApp() {
         if (showAddTask) {
             AlertDialog(
                 onDismissRequest = { showAddTask = false },
-                title = { Text("Add a task", fontWeight = FontWeight.Bold) },
+                title = { Text(if (editingTaskId == null) "Add a task" else "Edit task", fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         OutlinedTextField(
