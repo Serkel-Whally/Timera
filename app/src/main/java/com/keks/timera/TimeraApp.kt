@@ -188,9 +188,9 @@ fun TimeraApp() {
     val liveTaskTrackingHistory = if (trackerRunning) {
         addTaskTrackingInterval(taskTrackingByDay.toMap(), trackerTaskId, trackerStartedAtMillis, trackerNowMillis)
     } else taskTrackingByDay.toMap()
-    val taskTrackingTotals = taskTrackingTotals(liveTaskTrackingHistory)
+    val taskTimeTotals = taskTrackingTotals(liveTaskTrackingHistory)
     val trackedTaskBreakdown = tasks.mapNotNull { task ->
-        val seconds = taskTrackingTotals[task.id] ?: 0L
+        val seconds = taskTimeTotals[task.id] ?: 0L
         if (seconds > 0L) task.title to seconds.coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else null
     }.sortedByDescending { it.second }.take(5)
     fun persistTaskTrackingHistory(history: Map<String, Long>) {
