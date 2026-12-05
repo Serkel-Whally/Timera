@@ -24,11 +24,12 @@ Timera brings task time tracking, focus sessions, daily planning, habit check-in
 
 - Native Android application using Kotlin and Jetpack Compose.
 - Today dashboard with a time tracker, task selection, habit check-ins, and a focus shortcut.
-- Start/pause time tracking with task-linked session records, persisted start timestamps, and automatic elapsed-time recovery after backgrounding or process recreation.
+- Start/pause time tracking linked to the selected task, with persisted active-session recovery and local-calendar-day totals.
 - Saved session history with task, category, start time, duration, and a task-level time breakdown in Insights.
 - Create tasks, choose categories, and mark tasks complete; task list is stored locally.
 - 25-minute focus timer, pause/reset controls, and a 5-minute break.
-- Productivity overview with tracked time, focus sessions, task completion, and a weekly visual.
+- Productivity insights for daily/weekly tracked time, task completion, task-level time breakdowns, focus sessions, and habit streaks.
+- Local JSON backup export and confirmed restore using Android's native file pickers.
 - Four-tab bottom navigation: Today, Planner, Focus, Insights.
 - Animated Compose UI feedback and transitions, with original vector illustration and custom launcher icon assets.
 
@@ -55,13 +56,11 @@ The APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Next milestones
 
-1. Add editing/deletion for saved time entries and daily/weekly date-aware totals.
-2. Add a proper daily/weekly planner with time blocks and calendar navigation.
-3. Add habit creation, schedules, streaks, and historical completion records.
-4. Add a foreground tracking notification/service for visible ongoing tracking, plus configurable focus/break durations.
-5. Add reminders and notification channels with Android 13+ permission handling.
-6. Add richer reports, data export/backup, onboarding, and accessibility settings.
-7. Add automated unit/UI tests and validate on real Android devices.
+1. Add a dedicated history view with date filtering and editable tracking entries.
+2. Add configurable focus/break durations and a richer daily/weekly calendar planner.
+3. Add user-defined habits and configurable schedules.
+4. Add onboarding, accessibility settings, and more complete UI automation.
+5. Validate notification delivery, background tracking, backup/restore, and layouts on real Android devices.
 
 ## Privacy
 
