@@ -78,6 +78,7 @@ fun InsightsScreen(
     taskCompletionStreak: Int,
     weeklyHabitCompletions: List<Int>,
     habitStreaks: Map<String, Int>,
+    trackedTaskBreakdown: List<Pair<String, Int>>,
     onExportData: () -> Unit,
     onImportData: () -> Unit
 ) {
@@ -114,6 +115,33 @@ fun InsightsScreen(
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Text(day, color = if (value > 0f) Indigo else Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Surface(color = Color.White, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Time by task", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("See where your tracked time goes.", color = Muted, fontSize = 11.sp)
+                    if (trackedTaskBreakdown.isEmpty()) {
+                        Text("Start the timer from a selected task to build your breakdown.", color = Muted, fontSize = 12.sp)
+                    } else {
+                        val maxSeconds = trackedTaskBreakdown.maxOf { it.second }.coerceAtLeast(1)
+                        trackedTaskBreakdown.forEach { (taskTitle, seconds) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(taskTitle, modifier = Modifier.weight(1f), color = Ink, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(formatDurationShort(seconds), color = Indigo, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { (seconds.toFloat() / maxSeconds).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                                    color = Indigo,
+                                    trackColor = PaleIndigo
+                                )
                             }
                         }
                     }
