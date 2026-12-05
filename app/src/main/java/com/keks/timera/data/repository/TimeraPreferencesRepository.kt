@@ -30,13 +30,13 @@ class TimeraPreferencesRepository(private val preferences: SharedPreferences) {
                 }
             }
         }.getOrDefault(emptyList())
-        return loaded.ifEmpty {
+        return if (raw == null) {
             listOf(
                 TimeraTask(1, "Plan the day", "Personal", true),
                 TimeraTask(2, "Deep work session", "Work"),
                 TimeraTask(3, "Read 20 pages", "Learning")
             )
-        }
+        } else loaded
     }
 
     fun saveTasks(tasks: List<TimeraTask>) {
