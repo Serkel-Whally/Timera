@@ -112,9 +112,17 @@ fun TimeraApp() {
         repository.saveIntHistory("focus_sessions_by_day", history)
     }
     val focusSessionsToday = focusSessionsForDate(focusSessionsByDay, LocalDate.now())
-    var focusSeconds by remember { mutableIntStateOf(25 * 60) }
-    var focusRunning by remember { mutableStateOf(false) }
-    var focusIsBreak by remember { mutableStateOf(false) }
+    val restoredFocusDeadline = remember { repository.getLong("focus_deadline_at", 0L) }
+    val restoredFocusWasRunning = remember { repository.getBoolean("focus_running", false) }
+    val restoredFocusIsBreak = remember { repository.getBoolean("focus_is_break", false) }
+    val restoredFocusSeconds = remember { repository.getInt("focus_seconds", 25 * 60).coerceIn(0, 25 * 60) }
+    val restoredRemainingSeconds = if (restoredFocusWasRunning && restoredFocusDeadline > 0L) {
+        kotlin.math.ceil((restoredFocusDeadline - System.currentTimeMillis()).coerceAtLeast(0L) / 1000.0).toInt()
+    } else restoredFocusSeconds
+    var focusSeconds by remember { mutableIntStateOf(restoredRemainingSeconds) }
+    var focusRunning by remember { mutableStateOf(restoredFocusWasRunning && restoredFocusDeadline > System.currentTimeMillis()) }
+    var focusDeadlineMillis by remember { mutableLongStateOf(if (restoredFocusWasRunning) restoredFocusDeadline else 0L) }
+    var focusIsBreak by remember { mutableStateOf(restoredFocusIsBreak) }
     var focusCompleted by remember { mutableIntStateOf(repository.getInt("focus_completed", 0)) }
     var showAddTask by remember { mutableStateOf(false) }
     var newTaskTitle by remember { mutableStateOf("") }
@@ -127,21 +135,39 @@ fun TimeraApp() {
             trackerNowMillis = System.currentTimeMillis()
         }
     }
-    LaunchedEffect(focusRunning) {
-        while (focusRunning && focusSeconds > 0) {
-            delay(1000)
-            focusSeconds -= 1
-            if (focusSeconds == 0) {
-                focusRunning = false
-                if (!focusIsBreak) {
-                    focusCompleted += 1
-                    repository.putInt("focus_completed", focusCompleted)
-                    val updatedHistory = recordFocusSession(focusSessionsByDay.toMap(), LocalDate.now())
-                    focusSessionsByDay.clear()
-                    focusSessionsByDay.putAll(updatedHistory)
-                    persistFocusSessions(updatedHistory)
-                }
+    fun completeFocusSession() {
+        if (!focusIsBreak) {
+            focusCompleted += 1
+            repository.putInt("focus_completed", focusCompleted)
+            val updatedHistory = recordFocusSession(focusSessionsByDay.toMap(), LocalDate.now())
+            focusSessionsByDay.clear()
+            focusSessionsByDay.putAll(updatedHistory)
+            persistFocusSessions(updatedHistory)
+        }
+        focusRunning = false
+        focusDeadlineMillis = 0L
+        repository.putBoolean("focus_running", false)
+        repository.remove("focus_deadline_at")
+        repository.putInt("focus_seconds", 0)
+    }
+
+    LaunchedEffect(Unit) {
+        if (restoredFocusWasRunning && restoredFocusDeadline > 0L && restoredFocusDeadline <= System.currentTimeMillis()) {
+            focusSeconds = 0
+            completeFocusSession()
+        }
+    }
+    LaunchedEffect(focusRunning, focusDeadlineMillis) {
+        while (focusRunning && focusDeadlineMillis > 0L) {
+            val remaining = kotlin.math.ceil(
+                (focusDeadlineMillis - System.currentTimeMillis()).coerceAtLeast(0L) / 1000.0
+            ).toInt()
+            focusSeconds = remaining
+            if (remaining <= 0) {
+                completeFocusSession()
+                break
             }
+            delay(250L)
         }
     }
 
@@ -239,14 +265,48 @@ fun TimeraApp() {
                         focusSeconds, focusRunning, focusCompleted, focusIsBreak,
                         onToggle = {
                             if (focusRunning) {
+                                val remaining = kotlin.math.ceil(
+                                    (focusDeadlineMillis - System.currentTimeMillis()).coerceAtLeast(0L) / 1000.0
+                                ).toInt()
+                                focusSeconds = remaining
                                 focusRunning = false
+                                focusDeadlineMillis = 0L
+                                repository.putInt("focus_seconds", remaining)
+                                repository.putBoolean("focus_running", false)
+                                repository.remove("focus_deadline_at")
                             } else {
-                                if (focusSeconds <= 0) focusSeconds = if (focusIsBreak) 5 * 60 else 25 * 60
+                                val duration = if (focusSeconds <= 0) {
+                                    if (focusIsBreak) 5 * 60 else 25 * 60
+                                } else focusSeconds
+                                focusSeconds = duration
+                                focusDeadlineMillis = System.currentTimeMillis() + duration * 1000L
                                 focusRunning = true
+                                repository.putInt("focus_seconds", duration)
+                                repository.putBoolean("focus_is_break", focusIsBreak)
+                                repository.putLong("focus_deadline_at", focusDeadlineMillis)
+                                repository.putBoolean("focus_running", true)
                             }
                         },
-                        onReset = { focusRunning = false; focusIsBreak = false; focusSeconds = 25 * 60 },
-                        onShortBreak = { focusRunning = false; focusIsBreak = true; focusSeconds = 5 * 60 }
+                        onReset = {
+                            focusRunning = false
+                            focusDeadlineMillis = 0L
+                            focusIsBreak = false
+                            focusSeconds = 25 * 60
+                            repository.putBoolean("focus_running", false)
+                            repository.remove("focus_deadline_at")
+                            repository.putInt("focus_seconds", focusSeconds)
+                            repository.putBoolean("focus_is_break", false)
+                        },
+                        onShortBreak = {
+                            focusRunning = false
+                            focusDeadlineMillis = 0L
+                            focusIsBreak = true
+                            focusSeconds = 5 * 60
+                            repository.putBoolean("focus_running", false)
+                            repository.remove("focus_deadline_at")
+                            repository.putInt("focus_seconds", focusSeconds)
+                            repository.putBoolean("focus_is_break", true)
+                        }
                     )
                     Tab.INSIGHTS -> InsightsScreen(trackedTodaySeconds, weeklyTrackedSeconds, focusSessionsToday, focusCompleted, tasks.count { it.done }, tasks.size)
                 }
