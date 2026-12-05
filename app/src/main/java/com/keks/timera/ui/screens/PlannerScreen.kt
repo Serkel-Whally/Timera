@@ -174,13 +174,13 @@ fun PlannerScreen(
             if (scheduledTasks.isNotEmpty()) {
                 item { PlannerSectionLabel("SCHEDULED") }
                 items(scheduledTasks, key = { it.id }) { task ->
-                    PlannerTaskItem(task, onToggleTask, onEditTask, onDeleteTask)
+                    PlannerTaskItem(task, onToggleTask, onEditTask, onDeleteTask, onAddToCalendar)
                 }
             }
             if (anytimeTasks.isNotEmpty()) {
                 item { PlannerSectionLabel("ANYTIME") }
                 items(anytimeTasks, key = { it.id }) { task ->
-                    PlannerTaskItem(task, onToggleTask, onEditTask, onDeleteTask)
+                    PlannerTaskItem(task, onToggleTask, onEditTask, onDeleteTask, onAddToCalendar)
                 }
             }
             item {
