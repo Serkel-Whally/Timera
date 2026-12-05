@@ -6,7 +6,8 @@ data class TimeraTask(
     val category: String,
     val done: Boolean = false,
     val dueAtMillis: Long? = null,
-    val reminderAtMillis: Long? = null
+    val reminderAtMillis: Long? = null,
+    val recurrence: String = "Never"
 )
 
 enum class Tab(val label: String) {
