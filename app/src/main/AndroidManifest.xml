@@ -26,6 +26,11 @@
             android:exported="false" />
 
         <receiver
+            android:name=".notifications.TaskReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <receiver
             android:name=".notifications.FocusAlarmBootReceiver"
             android:enabled="true"
             android:exported="false">
