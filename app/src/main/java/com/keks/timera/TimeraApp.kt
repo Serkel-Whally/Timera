@@ -1,6 +1,7 @@
 package com.keks.timera
 import com.keks.timera.data.model.Tab
 import com.keks.timera.data.model.TimeraTask
+import com.keks.timera.data.repository.TimeraPreferencesRepository
 import com.keks.timera.ui.screens.*
 import com.keks.timera.ui.theme.*
 import com.keks.timera.util.addTrackingInterval
@@ -77,34 +78,11 @@ import java.time.LocalDate
 fun TimeraApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("timera_local", android.content.Context.MODE_PRIVATE) }
+    val repository = remember(prefs) { TimeraPreferencesRepository(prefs) }
     val tasks = remember {
-        mutableStateListOf<TimeraTask>().apply {
-            val raw = prefs.getString("tasks", null)
-            if (raw != null) {
-                runCatching {
-                    val array = JSONArray(raw)
-                    for (i in 0 until array.length()) {
-                        val item = array.getJSONObject(i)
-                        add(TimeraTask(item.getLong("id"), item.getString("title"), item.optString("category", "Personal"), item.optBoolean("done")))
-                    }
-                }
-            }
-            if (isEmpty()) {
-                addAll(listOf(
-                    TimeraTask(1, "Plan the day", "Personal", true),
-                    TimeraTask(2, "Deep work session", "Work"),
-                    TimeraTask(3, "Read 20 pages", "Learning")
-                ))
-            }
-        }
+        mutableStateListOf<TimeraTask>().apply { addAll(repository.loadTasks()) }
     }
-    fun saveTasks() {
-        val array = JSONArray()
-        tasks.forEach { task ->
-            array.put(JSONObject().put("id", task.id).put("title", task.title).put("category", task.category).put("done", task.done))
-        }
-        prefs.edit().putString("tasks", array.toString()).apply()
-    }
+    fun saveTasks() = repository.saveTasks(tasks.toList())
 
     var selectedTab by remember { mutableStateOf(Tab.HOME) }
     var selectedTaskId by remember { mutableLongStateOf(tasks.firstOrNull { !it.done }?.id ?: 2L) }
@@ -112,17 +90,7 @@ fun TimeraApp() {
     var trackerRunning by remember { mutableStateOf(prefs.getBoolean("tracker_running", false) && trackerStartedAtMillis > 0L) }
     val trackingByDay = remember {
         mutableStateMapOf<String, Long>().apply {
-            runCatching {
-                val saved = prefs.getString("tracking_days", null)
-                if (!saved.isNullOrBlank()) {
-                    val json = JSONObject(saved)
-                    val keys = json.keys()
-                    while (keys.hasNext()) {
-                        val key = keys.next()
-                        put(key, json.optLong(key, 0L).coerceAtLeast(0L))
-                    }
-                }
-            }
+            putAll(repository.loadLongHistory("tracking_days"))
         }
     }
     var trackerNowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -133,39 +101,25 @@ fun TimeraApp() {
     val trackedTodaySeconds = trackingSecondsForDate(liveTrackingHistory, today)
     val weeklyTrackedSeconds = trackingWeekEndingOn(liveTrackingHistory, today)
     fun persistTrackingHistory(history: Map<String, Long>) {
-        val json = JSONObject()
-        history.forEach { (date, seconds) -> json.put(date, seconds) }
-        prefs.edit().putString("tracking_days", json.toString()).apply()
+        repository.saveLongHistory("tracking_days", history)
     }
     val focusSessionsByDay = remember {
         mutableStateMapOf<String, Int>().apply {
-            runCatching {
-                val saved = prefs.getString("focus_sessions_by_day", null)
-                if (!saved.isNullOrBlank()) {
-                    val json = JSONObject(saved)
-                    val keys = json.keys()
-                    while (keys.hasNext()) {
-                        val key = keys.next()
-                        put(key, json.optInt(key, 0).coerceAtLeast(0))
-                    }
-                }
-            }
+            putAll(repository.loadIntHistory("focus_sessions_by_day"))
         }
     }
     fun persistFocusSessions(history: Map<String, Int>) {
-        val json = JSONObject()
-        history.forEach { (date, count) -> json.put(date, count) }
-        prefs.edit().putString("focus_sessions_by_day", json.toString()).apply()
+        repository.saveIntHistory("focus_sessions_by_day", history)
     }
     val focusSessionsToday = focusSessionsForDate(focusSessionsByDay, LocalDate.now())
     var focusSeconds by remember { mutableIntStateOf(25 * 60) }
     var focusRunning by remember { mutableStateOf(false) }
     var focusIsBreak by remember { mutableStateOf(false) }
-    var focusCompleted by remember { mutableIntStateOf(prefs.getInt("focus_completed", 0)) }
+    var focusCompleted by remember { mutableIntStateOf(repository.getInt("focus_completed", 0)) }
     var showAddTask by remember { mutableStateOf(false) }
     var newTaskTitle by remember { mutableStateOf("") }
     var newTaskCategory by remember { mutableStateOf("Work") }
-    var completedHabits by remember { mutableStateOf(prefs.getStringSet("habits", emptySet())?.toSet() ?: emptySet()) }
+    var completedHabits by remember { mutableStateOf(repository.loadStringSet("habits")) }
 
     LaunchedEffect(trackerRunning) {
         while (trackerRunning) {
@@ -181,7 +135,7 @@ fun TimeraApp() {
                 focusRunning = false
                 if (!focusIsBreak) {
                     focusCompleted += 1
-                    prefs.edit().putInt("focus_completed", focusCompleted).apply()
+                    repository.putInt("focus_completed", focusCompleted)
                     val updatedHistory = recordFocusSession(focusSessionsByDay.toMap(), LocalDate.now())
                     focusSessionsByDay.clear()
                     focusSessionsByDay.putAll(updatedHistory)
@@ -266,7 +220,7 @@ fun TimeraApp() {
                         completedHabits = completedHabits,
                         onToggleHabit = { habit ->
                             completedHabits = if (habit in completedHabits) completedHabits - habit else completedHabits + habit
-                            prefs.edit().putStringSet("habits", completedHabits).apply()
+                            repository.saveStringSet("habits", completedHabits)
                         },
                         onOpenPlanner = { selectedTab = Tab.PLANNER }
                     )
