@@ -67,7 +67,7 @@ import java.util.Locale
 
 
 @Composable
-fun InsightsScreen(trackedSeconds: Int, weeklyTrackedSeconds: List<Int>, focusCompleted: Int, completedTasks: Int, totalTasks: Int) {
+fun InsightsScreen(trackedSeconds: Int, weeklyTrackedSeconds: List<Int>, focusSessionsToday: Int, focusCompleted: Int, completedTasks: Int, totalTasks: Int) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
@@ -81,8 +81,9 @@ fun InsightsScreen(trackedSeconds: Int, weeklyTrackedSeconds: List<Int>, focusCo
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricCard("Tracked today", formatDurationShort(trackedSeconds), PaleIndigo, Indigo, Modifier.weight(1f))
-                MetricCard("Focus sessions", focusCompleted.toString(), PaleSky, Color(0xFF0284C7), Modifier.weight(1f))
+                MetricCard("Focus today", focusSessionsToday.toString(), PaleSky, Color(0xFF0284C7), Modifier.weight(1f))
             }
+            Text("$focusCompleted focus sessions completed all-time", color = Muted, fontSize = 11.sp)
         }
         item {
             Surface(color = Color.White, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
