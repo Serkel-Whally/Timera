@@ -12,6 +12,12 @@ import com.keks.timera.util.focusSessionsForDate
 import com.keks.timera.util.focusTimerRemainingSeconds
 import com.keks.timera.util.isFocusTimerExpired
 import com.keks.timera.util.nextRecurringTask
+import com.keks.timera.util.recordTaskCompletion
+import com.keks.timera.util.undoTaskCompletion
+import com.keks.timera.util.taskCompletionsForWeek
+import com.keks.timera.util.currentTaskStreak
+import com.keks.timera.util.habitCompletionsForWeek
+import com.keks.timera.util.currentHabitStreak
 import com.keks.timera.notifications.FocusNotificationScheduler
 import com.keks.timera.notifications.TaskReminderScheduler
 
@@ -136,6 +142,18 @@ fun TimeraApp() {
         repository.saveIntHistory("focus_sessions_by_day", history)
     }
     val focusSessionsToday = focusSessionsForDate(focusSessionsByDay, today)
+    val taskCompletionsByDay = remember {
+        mutableStateMapOf<String, Int>().apply {
+            putAll(repository.loadIntHistory("task_completions_by_day"))
+        }
+    }
+    fun persistTaskCompletions(history: Map<String, Int>) {
+        taskCompletionsByDay.clear()
+        taskCompletionsByDay.putAll(history)
+        repository.saveIntHistory("task_completions_by_day", history)
+    }
+    val weeklyTaskCompletions = taskCompletionsForWeek(taskCompletionsByDay, today)
+    val taskCompletionStreak = currentTaskStreak(taskCompletionsByDay, today)
     val restoredFocusDeadline = remember { repository.getLong("focus_deadline_at", 0L) }
     val restoredFocusWasRunning = remember { repository.getBoolean("focus_running", false) }
     val restoredFocusIsBreak = remember { repository.getBoolean("focus_is_break", false) }
@@ -201,6 +219,17 @@ fun TimeraApp() {
         ).show()
     }
     var completedHabits by remember(today) { mutableStateOf(repository.loadStringSet("habits_${today}")) }
+    val trackedHabitNames = listOf("Read for 20 minutes", "Move your body", "Plan tomorrow")
+    val habitHistory = remember(today) {
+        buildMap<String, Set<String>> {
+            (0L..365L).forEach { offset ->
+                val date = today.minusDays(offset)
+                put(date.toString(), repository.loadStringSet("habits_${date}"))
+            }
+        }
+    }
+    val weeklyHabitCompletions = habitCompletionsForWeek(habitHistory, today, trackedHabitNames.size)
+    val habitStreaks = trackedHabitNames.associateWith { currentHabitStreak(habitHistory, it, today) }
 
     LaunchedEffect(trackerRunning) {
         while (trackerRunning) {
@@ -344,6 +373,12 @@ fun TimeraApp() {
                             if (index >= 0) {
                                 val updated = tasks[index].copy(done = !tasks[index].done)
                                 tasks[index] = updated
+                                val taskHistory = if (updated.done) {
+                                    recordTaskCompletion(taskCompletionsByDay.toMap(), LocalDate.now())
+                                } else {
+                                    undoTaskCompletion(taskCompletionsByDay.toMap(), LocalDate.now())
+                                }
+                                persistTaskCompletions(taskHistory)
                                 if (updated.done) {
                                     TaskReminderScheduler.cancel(context, id)
                                     val nextId = maxOf(
@@ -448,7 +483,11 @@ fun TimeraApp() {
                             repository.putBoolean("focus_is_break", true)
                         }
                     )
-                    Tab.INSIGHTS -> InsightsScreen(trackedTodaySeconds, weeklyTrackedSeconds, focusSessionsToday, focusCompleted, tasks.count { it.done }, tasks.size)
+                    Tab.INSIGHTS -> InsightsScreen(
+                        trackedTodaySeconds, weeklyTrackedSeconds, focusSessionsToday, focusCompleted,
+                        tasks.count { it.done }, tasks.size, weeklyTaskCompletions, taskCompletionStreak,
+                        weeklyHabitCompletions, habitStreaks
+                    )
                 }
             }
         }
