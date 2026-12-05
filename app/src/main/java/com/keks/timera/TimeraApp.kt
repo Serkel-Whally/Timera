@@ -19,6 +19,8 @@ import com.keks.timera.notifications.TaskReminderScheduler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
+import android.content.Intent
+import android.provider.CalendarContract
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.pm.PackageManager
@@ -197,7 +199,7 @@ fun TimeraApp() {
             now.get(Calendar.DAY_OF_MONTH)
         ).show()
     }
-    var completedHabits by remember { mutableStateOf(repository.loadStringSet("habits")) }
+    var completedHabits by remember(today) { mutableStateOf(repository.loadStringSet("habits_${today}")) }
 
     LaunchedEffect(trackerRunning) {
         while (trackerRunning) {
@@ -324,7 +326,7 @@ fun TimeraApp() {
                         completedHabits = completedHabits,
                         onToggleHabit = { habit ->
                             completedHabits = if (habit in completedHabits) completedHabits - habit else completedHabits + habit
-                            repository.saveStringSet("habits", completedHabits)
+                            repository.saveStringSet("habits_${today}", completedHabits)
                         },
                         onOpenPlanner = { selectedTab = Tab.PLANNER }
                     )
@@ -371,7 +373,18 @@ fun TimeraApp() {
                             newTaskRecurrence = task.recurrence
                             showAddTask = true
                         },
-                        onDeleteTask = { pendingDeleteTaskId = it }
+                        onDeleteTask = { pendingDeleteTaskId = it },
+                        onAddToCalendar = { task ->
+                            val start = task.dueAtMillis ?: return@PlannerScreen
+                            val calendarIntent = Intent(Intent.ACTION_INSERT).apply {
+                                data = CalendarContract.Events.CONTENT_URI
+                                putExtra(CalendarContract.Events.TITLE, task.title)
+                                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+                                putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start + 60L * 60L * 1000L)
+                                putExtra(CalendarContract.Events.DESCRIPTION, "Planned in Timera")
+                            }
+                            runCatching { context.startActivity(calendarIntent) }
+                        }
                     )
                     Tab.FOCUS -> FocusScreen(
                         focusSeconds, focusRunning, focusCompleted, focusIsBreak,
