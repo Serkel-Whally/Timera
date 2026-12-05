@@ -77,7 +77,8 @@ fun InsightsScreen(
     weeklyTaskCompletions: List<Int>,
     taskCompletionStreak: Int,
     weeklyHabitCompletions: List<Int>,
-    habitStreaks: Map<String, Int>
+    habitStreaks: Map<String, Int>,
+    onExportData: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -195,6 +196,17 @@ fun InsightsScreen(
                             Text(habit, modifier = Modifier.weight(1f), color = Ink, fontSize = 12.sp)
                             Text(if (streak == 1) "1 day" else "$streak days", color = if (streak > 0) Indigo else Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
+                    }
+                }
+            }
+        }
+        item {
+            Surface(color = Color.White, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your data, yours to keep", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Create a JSON copy of your tasks, tracked time, focus history and habit check-ins. The file is saved wherever you choose.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    OutlinedButton(onClick = onExportData, modifier = Modifier.fillMaxWidth()) {
+                        Text("Export my data")
                     }
                 }
             }
