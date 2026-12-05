@@ -33,6 +33,7 @@ fun nextRecurringTask(
     return task.copy(
         id = nextId,
         done = false,
+        completedAtMillis = null,
         dueAtMillis = advance(task.dueAtMillis, steps),
         reminderAtMillis = advance(task.reminderAtMillis, steps)
     )
