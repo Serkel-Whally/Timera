@@ -67,7 +67,18 @@ import java.util.Locale
 
 
 @Composable
-fun InsightsScreen(trackedSeconds: Int, weeklyTrackedSeconds: List<Int>, focusSessionsToday: Int, focusCompleted: Int, completedTasks: Int, totalTasks: Int) {
+fun InsightsScreen(
+    trackedSeconds: Int,
+    weeklyTrackedSeconds: List<Int>,
+    focusSessionsToday: Int,
+    focusCompleted: Int,
+    completedTasks: Int,
+    totalTasks: Int,
+    weeklyTaskCompletions: List<Int>,
+    taskCompletionStreak: Int,
+    weeklyHabitCompletions: List<Int>,
+    habitStreaks: Map<String, Int>
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
@@ -124,6 +135,67 @@ fun InsightsScreen(trackedSeconds: Int, weeklyTrackedSeconds: List<Int>, focusSe
                         color = Mint,
                         trackColor = PaleMint
                     )
+                }
+            }
+        }
+        item {
+            Surface(color = Color.White, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Task activity", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("Completions recorded each day", color = Muted, fontSize = 11.sp)
+                        }
+                        Text("$taskCompletionStreak day streak", color = Indigo, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                        val maxTasks = weeklyTaskCompletions.maxOrNull()?.coerceAtLeast(1) ?: 1
+                        listOf("M", "T", "W", "T", "F", "S", "S").forEachIndexed { index, day ->
+                            val count = weeklyTaskCompletions.getOrElse(index) { 0 }
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(count.toString(), color = if (count > 0) Indigo else Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                Box(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(7.dp)).background(Canvas), contentAlignment = Alignment.BottomCenter) {
+                                    if (count > 0) Box(Modifier.fillMaxWidth().fillMaxHeight((count.toFloat() / maxTasks).coerceIn(0f, 1f)).clip(RoundedCornerShape(7.dp)).background(Indigo))
+                                }
+                                Spacer(Modifier.height(5.dp))
+                                Text(day, color = Muted, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Surface(color = Color.White, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Habit consistency", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("Daily check-ins this week", color = Muted, fontSize = 11.sp)
+                        }
+                        val weeklyCheckIns = weeklyHabitCompletions.sum()
+                        Text("$weeklyCheckIns / 21", color = Mint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                        listOf("M", "T", "W", "T", "F", "S", "S").forEachIndexed { index, day ->
+                            val count = weeklyHabitCompletions.getOrElse(index) { 0 }
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("$count/3", color = if (count > 0) Mint else Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                                Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(7.dp)).background(Canvas), contentAlignment = Alignment.BottomCenter) {
+                                    if (count > 0) Box(Modifier.fillMaxWidth().fillMaxHeight((count / 3f).coerceIn(0f, 1f)).clip(RoundedCornerShape(7.dp)).background(Mint))
+                                }
+                                Spacer(Modifier.height(5.dp))
+                                Text(day, color = Muted, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = Line)
+                    habitStreaks.forEach { (habit, streak) ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(habit, modifier = Modifier.weight(1f), color = Ink, fontSize = 12.sp)
+                            Text(if (streak == 1) "1 day" else "$streak days", color = if (streak > 0) Indigo else Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
