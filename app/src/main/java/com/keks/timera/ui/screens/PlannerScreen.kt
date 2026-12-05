@@ -79,7 +79,8 @@ fun PlannerScreen(
     onToggleTask: (Long) -> Unit,
     onAddTask: () -> Unit,
     onEditTask: (TimeraTask) -> Unit,
-    onDeleteTask: (Long) -> Unit
+    onDeleteTask: (Long) -> Unit,
+    onAddToCalendar: (TimeraTask) -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf("All") }
     val today = LocalDate.now()
@@ -167,7 +168,7 @@ fun PlannerScreen(
             if (overdueTasks.isNotEmpty()) {
                 item { PlannerSectionLabel("OVERDUE") }
                 items(overdueTasks, key = { it.id }) { task ->
-                    PlannerTaskItem(task, onToggleTask, onEditTask, onDeleteTask)
+                    PlannerTaskItem(task, onToggleTask, onEditTask, onDeleteTask, onAddToCalendar)
                 }
             }
             if (scheduledTasks.isNotEmpty()) {
@@ -210,7 +211,8 @@ private fun PlannerTaskItem(
     task: TimeraTask,
     onToggleTask: (Long) -> Unit,
     onEditTask: (TimeraTask) -> Unit,
-    onDeleteTask: (Long) -> Unit
+    onDeleteTask: (Long) -> Unit,
+    onAddToCalendar: (TimeraTask) -> Unit
 ) {
     var menuExpanded by remember(task.id) { mutableStateOf(false) }
     Surface(
@@ -251,6 +253,13 @@ private fun PlannerTaskItem(
                         leadingIcon = { Icon(Icons.Outlined.Edit, null) },
                         onClick = { menuExpanded = false; onEditTask(task) }
                     )
+                    if (task.dueAtMillis != null) {
+                        DropdownMenuItem(
+                            text = { Text("Add to calendar") },
+                            leadingIcon = { Icon(Icons.Outlined.EventNote, null) },
+                            onClick = { menuExpanded = false; onAddToCalendar(task) }
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Delete task", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
