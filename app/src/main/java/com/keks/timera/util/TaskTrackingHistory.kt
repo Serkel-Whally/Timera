@@ -23,7 +23,8 @@ fun addTaskTrackingInterval(
         val seconds = ChronoUnit.SECONDS.between(cursor, segmentEnd).coerceAtLeast(0L)
         if (seconds > 0L) {
             val key = "$taskId|$date"
-            result[key] = ((result[key] ?: 0L) + seconds).coerceAtMost(Long.MAX_VALUE)
+            val previous = result[key] ?: 0L
+            result[key] = if (Long.MAX_VALUE - previous < seconds) Long.MAX_VALUE else previous + seconds
         }
         cursor = segmentEnd
     }
@@ -35,7 +36,9 @@ fun taskTrackingTotals(history: Map<String, Long>): Map<Long, Long> {
     history.forEach { (key, seconds) ->
         val taskId = key.substringBefore('|').toLongOrNull() ?: return@forEach
         if (taskId <= 0L) return@forEach
-        totals[taskId] = ((totals[taskId] ?: 0L) + seconds.coerceAtLeast(0L)).coerceAtMost(Long.MAX_VALUE)
+        val previous = totals[taskId] ?: 0L
+        val addition = seconds.coerceAtLeast(0L)
+        totals[taskId] = if (Long.MAX_VALUE - previous < addition) Long.MAX_VALUE else previous + addition
     }
     return totals
 }
