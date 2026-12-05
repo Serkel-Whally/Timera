@@ -214,7 +214,7 @@ fun TimeraApp() {
             ) { tab ->
                 when (tab) {
                     Tab.HOME -> HomeScreen(
-                        tasks, trackedSeconds, trackerRunning, selectedTaskId,
+                        tasks, trackedTodaySeconds, trackerRunning, selectedTaskId,
                         onSelectTask = { selectedTaskId = it },
                         onToggleTracker = {
                             if (trackerRunning) {
