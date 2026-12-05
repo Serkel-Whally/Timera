@@ -78,7 +78,8 @@ fun InsightsScreen(
     taskCompletionStreak: Int,
     weeklyHabitCompletions: List<Int>,
     habitStreaks: Map<String, Int>,
-    onExportData: () -> Unit
+    onExportData: () -> Unit,
+    onImportData: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -207,6 +208,9 @@ fun InsightsScreen(
                     Text("Create a JSON copy of your tasks, tracked time, focus history and habit check-ins. The file is saved wherever you choose.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     OutlinedButton(onClick = onExportData, modifier = Modifier.fillMaxWidth()) {
                         Text("Export my data")
+                    }
+                    OutlinedButton(onClick = onImportData, modifier = Modifier.fillMaxWidth()) {
+                        Text("Restore from backup")
                     }
                 }
             }
