@@ -81,7 +81,8 @@ fun HomeScreen(
     onOpenFocus: () -> Unit,
     completedHabits: Set<String>,
     onToggleHabit: (String) -> Unit,
-    onOpenPlanner: () -> Unit
+    onOpenPlanner: () -> Unit,
+    onOpenNotificationSettings: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -96,11 +97,16 @@ fun HomeScreen(
                     Text("Make today count.", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Ink, letterSpacing = (-0.7).sp)
                     Text("A little progress goes a long way.", color = Muted, fontSize = 13.sp)
                 }
-                Image(
-                    painter = painterResource(R.drawable.timera_hero),
-                    contentDescription = "Timera time and focus illustration",
-                    modifier = Modifier.size(88.dp)
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    IconButton(onClick = onOpenNotificationSettings) {
+                        Icon(Icons.Outlined.Settings, contentDescription = "Notification settings", tint = Muted)
+                    }
+                    Image(
+                        painter = painterResource(R.drawable.timera_hero),
+                        contentDescription = "Timera time and focus illustration",
+                        modifier = Modifier.size(68.dp)
+                    )
+                }
             }
         }
         item {
