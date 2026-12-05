@@ -137,7 +137,7 @@ fun FocusScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Sessions completed", color = Muted, fontSize = 11.sp)
-                    Text("$completed today", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("$completed sessions", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
                 Text("Keep it up", color = Color(0xFF059669), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
