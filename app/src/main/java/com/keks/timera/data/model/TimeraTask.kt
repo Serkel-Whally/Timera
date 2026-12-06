@@ -12,5 +12,5 @@ data class TimeraTask(
 )
 
 enum class Tab(val label: String) {
-    HOME("Today"), PLANNER("Planner"), FOCUS("Focus"), INSIGHTS("Insights")
+    HOME("Today"), PLANNER("Planner"), FOCUS("Focus"), INSIGHTS("Insights"), HISTORY("History")
 }
