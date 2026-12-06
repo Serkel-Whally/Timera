@@ -2,6 +2,7 @@ package com.keks.timera.data.repository
 
 import android.content.SharedPreferences
 import com.keks.timera.data.model.TimeraTask
+import com.keks.timera.data.model.TrackingEntry
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -59,6 +60,40 @@ class TimeraPreferencesRepository(private val preferences: SharedPreferences) {
         preferences.edit().putString(KEY_TASKS, array.toString()).apply()
     }
 
+    fun loadTrackingEntries(): List<TrackingEntry> = runCatching {
+        val raw = preferences.getString(KEY_TRACKING_ENTRIES, null) ?: return@runCatching emptyList()
+        val array = JSONArray(raw)
+        buildList {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(
+                    TrackingEntry(
+                        id = item.getLong("id"),
+                        taskId = item.optLong("taskId", 0L),
+                        taskTitle = item.optString("taskTitle", "Unassigned task"),
+                        startMillis = item.getLong("startMillis"),
+                        endMillis = item.getLong("endMillis")
+                    )
+                )
+            }
+        }.filter { it.id > 0L && it.startMillis > 0L && it.endMillis > it.startMillis }
+    }.getOrDefault(emptyList())
+
+    fun saveTrackingEntries(entries: List<TrackingEntry>) {
+        val array = JSONArray()
+        entries.forEach { entry ->
+            array.put(
+                JSONObject()
+                    .put("id", entry.id)
+                    .put("taskId", entry.taskId)
+                    .put("taskTitle", entry.taskTitle)
+                    .put("startMillis", entry.startMillis)
+                    .put("endMillis", entry.endMillis)
+            )
+        }
+        preferences.edit().putString(KEY_TRACKING_ENTRIES, array.toString()).apply()
+    }
+
     fun loadLongHistory(key: String): Map<String, Long> =
         loadJsonObject(key) { json, name -> json.optLong(name, 0L).coerceAtLeast(0L) }
 
@@ -109,5 +144,6 @@ class TimeraPreferencesRepository(private val preferences: SharedPreferences) {
 
     private companion object {
         const val KEY_TASKS = "tasks"
+        const val KEY_TRACKING_ENTRIES = "tracking_entries"
     }
 }
