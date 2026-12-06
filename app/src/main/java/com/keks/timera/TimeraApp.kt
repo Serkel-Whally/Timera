@@ -1,12 +1,14 @@
 package com.keks.timera
 import com.keks.timera.data.model.Tab
 import com.keks.timera.data.model.TimeraTask
+import com.keks.timera.data.model.TrackingEntry
 import com.keks.timera.data.repository.TimeraPreferencesRepository
 import com.keks.timera.ui.screens.*
 import com.keks.timera.ui.theme.*
 import com.keks.timera.util.addTrackingInterval
 import com.keks.timera.util.addTaskTrackingInterval
 import com.keks.timera.util.taskTrackingTotals
+import com.keks.timera.util.adjustTrackingEntryTotals
 import com.keks.timera.util.trackingSecondsForDate
 import com.keks.timera.util.trackingWeekEndingOn
 import com.keks.timera.util.recordFocusSession
@@ -185,6 +187,10 @@ fun TimeraApp() {
     val taskTrackingByDay = remember {
         mutableStateMapOf<String, Long>().apply { putAll(repository.loadLongHistory("task_tracking_days")) }
     }
+    val trackingEntries = remember {
+        mutableStateListOf<TrackingEntry>().apply { addAll(repository.loadTrackingEntries()) }
+    }
+    var historyDate by remember { mutableStateOf(LocalDate.now()) }
     val liveTaskTrackingHistory = if (trackerRunning) {
         addTaskTrackingInterval(taskTrackingByDay.toMap(), trackerTaskId, trackerStartedAtMillis, trackerNowMillis)
     } else taskTrackingByDay.toMap()
@@ -369,6 +375,7 @@ fun TimeraApp() {
                             Tab.PLANNER -> Icons.Outlined.EventNote
                             Tab.FOCUS -> Icons.Outlined.Timer
                             Tab.INSIGHTS -> Icons.Outlined.Analytics
+                            Tab.HISTORY -> Icons.Outlined.History
                         }
                         NavigationBarItem(
                             selected = selectedTab == tab,
@@ -405,6 +412,19 @@ fun TimeraApp() {
                                 persistTrackingHistory(updatedHistory)
                                 val taskHistory = addTaskTrackingInterval(taskTrackingByDay.toMap(), trackerTaskId, trackerStartedAtMillis, now)
                                 persistTaskTrackingHistory(taskHistory)
+                                if (trackerStartedAtMillis > 0L && now > trackerStartedAtMillis) {
+                                    val nextId = maxOf(now, (trackingEntries.maxOfOrNull { it.id } ?: 0L) + 1L)
+                                    trackingEntries.add(
+                                        TrackingEntry(
+                                            id = nextId,
+                                            taskId = trackerTaskId,
+                                            taskTitle = tasks.firstOrNull { it.id == trackerTaskId }?.title ?: "Unassigned task",
+                                            startMillis = trackerStartedAtMillis,
+                                            endMillis = now
+                                        )
+                                    )
+                                    repository.saveTrackingEntries(trackingEntries.toList())
+                                }
                                 trackerStartedAtMillis = 0L
                                 trackerRunning = false
                                 trackerNowMillis = now
@@ -577,6 +597,56 @@ fun TimeraApp() {
                         },
                         onImportData = {
                             restoreLauncher.launch(arrayOf("application/json", "text/json", "text/plain"))
+                        }
+                    )
+                    Tab.HISTORY -> TrackingHistoryScreen(
+                        date = historyDate,
+                        entries = trackingEntries.filter { entry ->
+                            Instant.ofEpochMilli(entry.startMillis).atZone(ZoneId.systemDefault()).toLocalDate() == historyDate
+                        }.sortedByDescending { it.startMillis },
+                        onPreviousDay = { historyDate = historyDate.minusDays(1) },
+                        onNextDay = { if (historyDate < today) historyDate = historyDate.plusDays(1) },
+                        onPickDate = {
+                            DatePickerDialog(
+                                context,
+                                { _, year, month, day -> historyDate = LocalDate.of(year, month + 1, day) },
+                                historyDate.year,
+                                historyDate.monthValue - 1,
+                                historyDate.dayOfMonth
+                            ).show()
+                        },
+                        onEditEntry = { entry, minutes ->
+                            val newEnd = entry.startMillis + minutes * 60_000L
+                            val updatedEntry = entry.copy(endMillis = newEnd)
+                            val daily = adjustTrackingEntryTotals(
+                                adjustTrackingEntryTotals(trackingByDay.toMap(), entry.startMillis, entry.endMillis, -1),
+                                updatedEntry.startMillis, updatedEntry.endMillis, 1
+                            )
+                            trackingByDay.clear()
+                            trackingByDay.putAll(daily)
+                            persistTrackingHistory(daily)
+                            if (entry.taskId > 0L) {
+                                val taskTotals = adjustTrackingEntryTotals(
+                                    adjustTrackingEntryTotals(taskTrackingByDay.toMap(), entry.startMillis, entry.endMillis, -1, entry.taskId),
+                                    updatedEntry.startMillis, updatedEntry.endMillis, 1, entry.taskId
+                                )
+                                persistTaskTrackingHistory(taskTotals)
+                            }
+                            val index = trackingEntries.indexOfFirst { it.id == entry.id }
+                            if (index >= 0) trackingEntries[index] = updatedEntry
+                            repository.saveTrackingEntries(trackingEntries.toList())
+                        },
+                        onDeleteEntry = { entry ->
+                            val daily = adjustTrackingEntryTotals(trackingByDay.toMap(), entry.startMillis, entry.endMillis, -1)
+                            trackingByDay.clear()
+                            trackingByDay.putAll(daily)
+                            persistTrackingHistory(daily)
+                            if (entry.taskId > 0L) {
+                                val taskTotals = adjustTrackingEntryTotals(taskTrackingByDay.toMap(), entry.startMillis, entry.endMillis, -1, entry.taskId)
+                                persistTaskTrackingHistory(taskTotals)
+                            }
+                            trackingEntries.removeAll { it.id == entry.id }
+                            repository.saveTrackingEntries(trackingEntries.toList())
                         }
                     )
                 }
