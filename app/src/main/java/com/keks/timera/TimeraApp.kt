@@ -615,7 +615,7 @@ fun TimeraApp() {
                                 historyDate.year,
                                 historyDate.monthValue - 1,
                                 historyDate.dayOfMonth
-                            ).show()
+                            ).apply { datePicker.maxDate = System.currentTimeMillis() }.show()
                         },
                         onEditEntry = { entry, minutes ->
                             val newEnd = entry.startMillis + minutes * 60_000L
