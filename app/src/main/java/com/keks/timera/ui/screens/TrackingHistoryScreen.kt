@@ -72,7 +72,7 @@ fun TrackingHistoryScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onPreviousDay) { Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous day") }
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(formatDurationShort(totalSeconds), color = Indigo, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+                            Text(formatSessionDuration(totalSeconds), color = Indigo, fontWeight = FontWeight.Bold, fontSize = 24.sp)
                             Text("${entries.size} ${if (entries.size == 1) "session" else "sessions"}", color = Muted, fontSize = 11.sp)
                         }
                         IconButton(onClick = onNextDay, enabled = canGoNextDay) { Icon(Icons.Outlined.ChevronRight, contentDescription = "Next day") }
@@ -104,7 +104,7 @@ fun TrackingHistoryScreen(
                             Text(entry.taskTitle, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
                             val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
                             Text("${timeFormat.format(Date(entry.startMillis))} – ${timeFormat.format(Date(entry.endMillis))}", color = Muted, fontSize = 10.sp)
-                            Text(formatDurationShort(entry.durationSeconds), color = Indigo, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text(formatSessionDuration(entry.durationSeconds), color = Indigo, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         }
                         IconButton(onClick = { editingEntry = entry }) {
                             Icon(Icons.Outlined.Edit, contentDescription = "Edit session duration", tint = Indigo)
@@ -165,3 +165,6 @@ fun TrackingHistoryScreen(
         )
     }
 }
+
+private fun formatSessionDuration(seconds: Int): String =
+    if (seconds < 60) "${seconds.coerceAtLeast(0)}s" else formatDurationShort(seconds)
