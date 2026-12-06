@@ -37,11 +37,13 @@ fun TrackingHistoryScreen(
     entries: List<TrackingEntry>,
     onPreviousDay: () -> Unit,
     onNextDay: () -> Unit,
+    canGoNextDay: Boolean,
     onPickDate: () -> Unit,
     onEditEntry: (TrackingEntry, Int) -> Unit,
     onDeleteEntry: (TrackingEntry) -> Unit
 ) {
     var editingEntry by remember { mutableStateOf<TrackingEntry?>(null) }
+    var pendingDeleteEntry by remember { mutableStateOf<TrackingEntry?>(null) }
     var durationMinutes by remember(editingEntry) {
         mutableStateOf(editingEntry?.let { ((it.durationSeconds + 59) / 60).coerceAtLeast(1).toString() } ?: "")
     }
@@ -73,7 +75,7 @@ fun TrackingHistoryScreen(
                             Text(formatDurationShort(totalSeconds), color = Indigo, fontWeight = FontWeight.Bold, fontSize = 24.sp)
                             Text("${entries.size} ${if (entries.size == 1) "session" else "sessions"}", color = Muted, fontSize = 11.sp)
                         }
-                        IconButton(onClick = onNextDay) { Icon(Icons.Outlined.ChevronRight, contentDescription = "Next day") }
+                        IconButton(onClick = onNextDay, enabled = canGoNextDay) { Icon(Icons.Outlined.ChevronRight, contentDescription = "Next day") }
                     }
                 }
             }
@@ -107,7 +109,7 @@ fun TrackingHistoryScreen(
                         IconButton(onClick = { editingEntry = entry }) {
                             Icon(Icons.Outlined.Edit, contentDescription = "Edit session duration", tint = Indigo)
                         }
-                        IconButton(onClick = { onDeleteEntry(entry) }) {
+                        IconButton(onClick = { pendingDeleteEntry = entry }) {
                             Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete session", tint = Color(0xFFDC6B55))
                         }
                     }
@@ -117,6 +119,20 @@ fun TrackingHistoryScreen(
         item {
             Text("Only sessions recorded after this update can be edited individually. Older time totals remain in your reports.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
+    }
+    if (pendingDeleteEntry != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDeleteEntry = null },
+            title = { Text("Delete this session?", fontWeight = FontWeight.Bold) },
+            text = { Text("This removes the session from your tracking history and adjusts your daily totals.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeleteEntry?.let(onDeleteEntry)
+                    pendingDeleteEntry = null
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteEntry = null }) { Text("Cancel") } }
+        )
     }
     if (editingEntry != null) {
         AlertDialog(
@@ -143,7 +159,7 @@ fun TrackingHistoryScreen(
                         onEditEntry(target, minutes)
                         editingEntry = null
                     }
-                }, enabled = durationMinutes.toIntOrNull() in 1..1440) { Text("Save changes") }
+                }, enabled = durationMinutes.toIntOrNull()?.let { it in 1..1440 } == true) { Text("Save changes") }
             },
             dismissButton = { TextButton(onClick = { editingEntry = null }) { Text("Cancel") } }
         )
