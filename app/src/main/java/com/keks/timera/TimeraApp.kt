@@ -607,6 +607,7 @@ fun TimeraApp() {
                         }.sortedByDescending { it.startMillis },
                         onPreviousDay = { historyDate = historyDate.minusDays(1) },
                         onNextDay = { if (historyDate < today) historyDate = historyDate.plusDays(1) },
+                        canGoNextDay = historyDate < today,
                         onPickDate = {
                             DatePickerDialog(
                                 context,
